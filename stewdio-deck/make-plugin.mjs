@@ -25,6 +25,9 @@ const source = path.join(here, `../packages/iracing-plugin-stream-deck/${OLD.id}
 /** The settings window tells iRaceDeck's own story: its releases, license, privacy and support. */
 const KEEPS_NAME = new Set(["settings-window.html"]);
 
+/** Logs, and the native packages' development tools, whose links lead nowhere on Windows. */
+const LEFT_OUT = /[\\/](logs?|(audio|iracing)-native[\\/]node_modules)$/;
+
 const reId = (text) => text.replaceAll(OLD.id, NEW.id);
 const rebrand = (text) => reId(text).replaceAll(OLD.name, NEW.name);
 
@@ -70,7 +73,7 @@ export async function makePlugin({ readerExe, from = source, to = path.join(here
 
   rmSync(to, { recursive: true, force: true });
   // Real files, not links, so the folder can be packed or moved on its own.
-  cpSync(from, to, { recursive: true, dereference: true, filter: (file) => !/[\\/]logs?$/.test(file) });
+  cpSync(from, to, { recursive: true, dereference: true, filter: (file) => !LEFT_OUT.test(file) });
 
   const bundle = path.join(to, "bin/plugin.js");
   writeFileSync(bundle, rebrand(cutCalls(readFileSync(bundle, "utf8"))));

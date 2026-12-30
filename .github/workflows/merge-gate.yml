@@ -38,9 +38,10 @@ jobs:
     # Not "Merge gate": the script posts the check of that name on the pull request's head.
     name: Judge the review
     if: >-
+      github.repository == 'iracedeck/iracedeck' && (
       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion != 'skipped') ||
       github.event_name == 'workflow_dispatch' || github.event_name == 'schedule' || github.event_name == 'push' ||
-      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'coderabbitai[bot]')
+      (github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.login == 'coderabbitai[bot]'))
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
