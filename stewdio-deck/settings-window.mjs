@@ -1,0 +1,156 @@
+/**
+ * Makes the settings window Stewdio Deck's own.
+ *
+ * Most of the page only needs the other name. The parts that are about iRaceDeck
+ * itself (its usage data, update check, privacy page and support page) aren't true
+ * of this build, so they are taken out or replaced. iRaceDeck's release notes and
+ * license stay as they are, and say whose they are.
+ *
+ * Every step stops the build when it no longer finds its place, so an update from
+ * iRaceDeck can't quietly bring the old text back.
+ */
+export const HOME = "https://github.com/sluciow/stewdio-deck";
+export const DOWNLOAD = `${HOME}/releases/latest`;
+
+const OLD_NAME = /iRaceDeck/g;
+const NEW_NAME = "Stewdio Deck";
+
+/** Replaces the one place `from` matches. */
+function change(text, from, to, what) {
+  const found = text.match(new RegExp(from.source, `${from.flags.replace("g", "")}g`))?.length ?? 0;
+
+  if (found !== 1)
+    throw new Error(`Settings window: expected one ${what}, found ${found}. See what iRaceDeck changed.`);
+
+  return text.replace(from, () => to);
+}
+
+const section = (className, title) =>
+  new RegExp(`<section class="${className}">\\s*<h3 class="[\\w-]+">${title}</h3>(?:(?!<section)[\\s\\S])*?</section>`);
+
+const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+const paragraphs = (...lines) => lines.map((line) => `<p class="sw-gs-p">${line}</p>`).join("\n");
+
+const ORIGIN = `Stewdio Deck is a changed version of ${link("https://github.com/iracedeck/iracedeck", "iRaceDeck")} by Niklas Lampén. It is based on the original iRaceDeck project and is not affiliated with it or endorsed by its author.`;
+
+const PRIVACY = `
+<h2>Privacy</h2>
+<p class="sw-sub">What Stewdio Deck sends, and to whom.</p>
+${paragraphs(
+  "It sends no usage data, and it doesn't check for new versions.",
+  "<strong>Voice packs.</strong> When the plugin starts, and from time to time while it runs, it fetches the list of Race Engineer voices from iracedeck.com, and downloads the voices themselves from iRaceDeck's releases on GitHub. Those servers see your computer's IP address, as with any download.",
+  "<strong>Your screen.</strong> When you press a button that opens a black box, the plugin looks at the iRacing window to see which box is open. The picture stays on your computer.",
+  "Apart from that, and links you click yourself, it talks only to programs on your own computer or network: Stream Deck, iRacing, and SimHub if you have set it up.",
+)}
+`;
+
+const ABOUT = `
+<h2>About Stewdio Deck</h2>
+<p class="sw-sub">Whose work this is, and where to find it.</p>
+${paragraphs(
+  ORIGIN,
+  "Please don't ask iRaceDeck for help with Stewdio Deck.",
+  `${link(DOWNLOAD, "Get the newest version")}, or ${link(HOME, "see the source and what is different")}.`,
+  `If you like it, most of the thanks belong to iRaceDeck. You can ${link("https://buymeacoffee.com/niklaslampen", "support its author")}.`,
+)}
+`;
+
+const UPDATES = `<section class="ird-sw-card">
+  <h3 class="ird-sw-card-title">New versions</h3>
+  <div class="ird-sw-card-body">
+    <div class="ird-supporting-text">
+      Stewdio Deck doesn't look for new versions by itself. ${link(DOWNLOAD, "Get the newest one here")}.
+      Below are iRaceDeck's own release notes, up to the version this one is built on.
+    </div>
+  </div>
+</section>`;
+
+/** What each pane becomes. A pane that isn't here only gets the new name. */
+const PANES = {
+  "getting-started": (pane) => {
+    pane = change(pane, section("sw-gs-section", "How often you hear from us"), "", "part about release notes");
+    pane = change(pane, section("sw-gs-section", "Help shape iRaceDeck"), "", "part about usage data");
+    pane = change(pane, /<li><a href="https:\/\/discord\.gg\/[^\n]*<\/li>/, "", "Discord link");
+    pane = change(
+      pane,
+      /The same page iracedeck\.com carries, built in so it works offline\./,
+      "",
+      "line about the website",
+    );
+
+    return rename(pane);
+  },
+  general: (pane) => rename(change(pane, section("ird-sw-card", "Usage data"), "", "usage data card")),
+  updates: (pane) => {
+    pane = change(pane, section("ird-sw-card", "Updates"), UPDATES, "updates card");
+    pane = change(
+      pane,
+      /Release notes, and when iRaceDeck should show[^<]*/,
+      "What changed, and how to update.",
+      "subtitle",
+    );
+
+    return change(
+      pane,
+      /Open the changelog in your browser/,
+      "Open iRaceDeck's changelog in your browser",
+      "changelog link",
+    );
+  },
+  license: (pane) => {
+    pane = change(
+      pane,
+      /The terms iRaceDeck is used under, and/,
+      "The terms Stewdio Deck is used under, which are iRaceDeck's, and",
+      "subtitle",
+    );
+
+    return change(
+      pane,
+      /<div class="sw-license">/,
+      `<p class="sw-gs-p">${ORIGIN}</p>\n<div class="sw-license">`,
+      "license text",
+    );
+  },
+  privacy: () => PRIVACY,
+  support: () => ABOUT,
+};
+
+const rename = (text) => text.replace(OLD_NAME, NEW_NAME);
+
+export function settingsWindow(page, version) {
+  // The odd pieces are the panes' own opening tags, the even ones what follows them.
+  const pieces = page.split(/(<section class="sw-pane"[^>]*\bid="pane-[\w-]+"[^>]*>)/);
+  const left = new Set(Object.keys(PANES));
+
+  let top = pieces[0];
+  top = change(top, /<ird-usage-ask><\/ird-usage-ask>/, "", "usage data question");
+  top = change(
+    top,
+    /<a href="https:\/\/iracedeck\.com\/"[^>]*>iracedeck\.com<\/a>/,
+    link(HOME, "Stewdio Deck on GitHub"),
+    "website link",
+  );
+  top = change(
+    top,
+    /(?<=<a href="https:\/\/iracedeck\.com\/docs\/"[^>]*>)Documentation/,
+    "iRaceDeck\u2019s documentation",
+    "documentation link",
+  );
+  top = change(top, /(?<=<span class="sw-version">)[^<]*/, `v${version}`, "version");
+  top = change(top, /(?<=data-pane="support"[^>]*>)Support iRaceDeck/, "About", "support tab");
+
+  let out = rename(top).replace(`${NEW_NAME}\u2019s documentation`, "iRaceDeck\u2019s documentation");
+
+  for (let i = 1; i < pieces.length; i += 2) {
+    const id = pieces[i].match(/id="pane-([\w-]+)"/)[1];
+    // A pane ends at the last </section>. Behind the last pane comes the page's own script.
+    const end = pieces[i + 1].lastIndexOf("</section>");
+    left.delete(id);
+    out += pieces[i] + (PANES[id] ?? rename)(pieces[i + 1].slice(0, end)) + pieces[i + 1].slice(end);
+  }
+
+  if (left.size > 0) throw new Error(`Settings window: no ${[...left].join(", ")} tab. See what iRaceDeck changed.`);
+
+  return out;
+}

@@ -56,6 +56,7 @@ concurrency:
 
 jobs:
   deploy:
+    if: github.repository == 'iracedeck/iracedeck'
     runs-on: ubuntu-latest
     # A stalled install, test or deploy must not hold the group (and a pending
     # off switch behind it) for the runner's six-hour limit.

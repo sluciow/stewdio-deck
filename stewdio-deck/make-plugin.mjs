@@ -1,7 +1,7 @@
 /**
  * Turns the built iRaceDeck Stream Deck plugin into Stewdio Deck.
  *
- *   node stewdio-deck/make-plugin.mjs <BlackBoxReader.exe>
+ *   node stewdio-deck/make-plugin.mjs <BlackBoxReader.exe> [build number]
  *
  * Run it after the normal build. It writes stewdio-deck/com.stewdio.deck.sdPlugin
  * and leaves iRaceDeck's own folder alone. The name, ID, pictures and settings
@@ -16,14 +16,13 @@ import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, stat
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { DOWNLOAD, settingsWindow } from "./settings-window.mjs";
+
 const OLD = { id: "com.iracedeck.sd.core", name: "iRaceDeck" };
 const NEW = { id: "com.stewdio.deck", name: "Stewdio Deck" };
 
 const here = import.meta.dirname;
 const source = path.join(here, `../packages/iracing-plugin-stream-deck/${OLD.id}.sdPlugin`);
-
-/** The settings window tells iRaceDeck's own story: its releases, license, privacy and support. */
-const KEEPS_NAME = new Set(["settings-window.html"]);
 
 /** Logs, and the native packages' development tools, whose links lead nowhere on Windows. */
 const LEFT_OUT = /[\\/](logs?|(audio|iracing)-native[\\/]node_modules)$/;
@@ -66,7 +65,7 @@ async function rebrandProfile(file) {
   writeFileSync(file, Buffer.from(await (await writer.close()).arrayBuffer()));
 }
 
-export async function makePlugin({ readerExe, from = source, to = path.join(here, `${NEW.id}.sdPlugin`) }) {
+export async function makePlugin({ readerExe, build, from = source, to = path.join(here, `${NEW.id}.sdPlugin`) }) {
   if (!existsSync(path.join(from, "bin/plugin.js"))) throw new Error("Build iRaceDeck's plugin first: pnpm build");
 
   if (!readerExe || !existsSync(readerExe)) throw new Error("Give it the path of BlackBoxReader.exe");
@@ -78,12 +77,18 @@ export async function makePlugin({ readerExe, from = source, to = path.join(here
   const bundle = path.join(to, "bin/plugin.js");
   writeFileSync(bundle, rebrand(cutCalls(readFileSync(bundle, "utf8"))));
 
+  const manifestFile = path.join(to, "manifest.json");
+  const manifest = JSON.parse(rebrand(readFileSync(manifestFile, "utf8")));
+
+  // iRaceDeck's number only changes with its releases, and Stream Deck has to see that a newer build is newer.
+  if (build) manifest.Version = manifest.Version.replace(/\.\d+$/, `.${build}`);
+
   for (const name of readdirSync(path.join(to, "ui"))) {
     if (!/\.(html|js)$/.test(name)) continue;
 
     const file = path.join(to, "ui", name);
-    const text = readFileSync(file, "utf8");
-    writeFileSync(file, KEEPS_NAME.has(name) ? reId(text) : rebrand(text));
+    const text = readFileSync(file, "utf8").replaceAll("https://iracedeck.com/downloads/", DOWNLOAD);
+    writeFileSync(file, name === "settings-window.html" ? settingsWindow(reId(text), manifest.Version) : rebrand(text));
   }
 
   for (const name of readdirSync(to)) {
@@ -94,8 +99,6 @@ export async function makePlugin({ readerExe, from = source, to = path.join(here
     await rebrandProfile(file);
   }
 
-  const manifestFile = path.join(to, "manifest.json");
-  const manifest = JSON.parse(rebrand(readFileSync(manifestFile, "utf8")));
   manifest.Author = "Stewdio, based on iRaceDeck by Niklas Lampén";
   manifest.Description =
     "iRacing controls that can open the matching black box. A changed version of iRaceDeck, not affiliated with it or endorsed by its author.";
@@ -109,6 +112,7 @@ export async function makePlugin({ readerExe, from = source, to = path.join(here
   }
   cpSync(path.join(pictures, "app.ico"), path.join(to, "imgs/plugin/iracedeck.ico"));
   cpSync(path.join(pictures, "logo.png"), path.join(to, "ui/iracedeck-logo.png"));
+  cpSync(path.join(pictures, "marketplace.png"), path.join(to, "ui/iracedeck-icon.png"));
 
   cpSync(path.join(here, "NOTICE.md"), path.join(to, "NOTICE.md"));
   cpSync(readerExe, path.join(to, "black-box-reader/BlackBoxReader.exe"));
@@ -122,5 +126,5 @@ if (
   statSync(process.argv[1]).isFile() &&
   path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
 ) {
-  console.log(`Made ${await makePlugin({ readerExe: process.argv[2] })}`);
+  console.log(`Made ${await makePlugin({ readerExe: process.argv[2], build: process.argv[3] })}`);
 }
