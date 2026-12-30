@@ -35,11 +35,11 @@ const svg = (name, px) =>
   await save("category-icon@2x.png", svg("category", 56));
   await save(
     "logo.png",
-    `<div style="display:flex;align-items:center;gap:36px;height:257px;font:700 128px Arial,sans-serif;color:#FFFCF1;white-space:nowrap">${svg("icon", 220)}Stewdio Deck</div>`,
+    `<div style="display:flex;align-items:center;gap:36px;height:257px;font:700 128px Arial,sans-serif;color:#FFFCF1;white-space:nowrap">${svg("icon", 224)}Stewdio Deck</div>`,
   );
 
   // An .ico file may hold a PNG as it is, behind a 22-byte header.
-  const png = await shoot(svg("icon", 48));
+  const png = await shoot(svg("icon", 64));
   const head = Buffer.alloc(22);
   [
     [1, 2],
@@ -47,7 +47,7 @@ const svg = (name, px) =>
     [1, 10],
     [32, 12],
   ].forEach(([value, at]) => head.writeUInt16LE(value, at));
-  head[6] = head[7] = 48;
+  head[6] = head[7] = 64;
   head.writeUInt32LE(png.length, 14);
   head.writeUInt32LE(22, 18);
   fs.writeFileSync(path.join(out, "app.ico"), Buffer.concat([head, png]));
