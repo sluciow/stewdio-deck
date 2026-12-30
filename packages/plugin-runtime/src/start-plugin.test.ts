@@ -171,6 +171,7 @@ function expectedOrder(withExtension: boolean): string[] {
     // no adapter focus listeners since #1654: withWindowFocus wraps every action instead
     "setReplayBusyIndicatorLogger",
     "initPressSounds", // #269
+    "initBlackBoxReader",
     "adapter.registerAction*",
     // 12 startServices
     "initGlobalSettings",
@@ -294,6 +295,7 @@ describe("startPlugin (#1349)", () => {
       "MousePointer",
       "ReplayBusy", // newer than that file (#1467)
       "PressSounds", // newer than that file (#269)
+      "BlackBox",
       "shared.a",
       "shared.b",
       "sd.switch-profile",

@@ -1,0 +1,71 @@
+<%#
+  Open black box (Stewdio Deck): the box a key leaves showing when it's pressed.
+
+  Drawn by `action-settings-footer.ejs`, so every action has it; `withOpenBlackBox`
+  in iracing-actions acts on it, and `open-black-box-partial.test.ts` there holds
+  this list to the plugin's own boxes and default keys.
+
+  Every box's key is on the page, the chosen one shown: `ird-key-binding` stores
+  its default the first time it renders, so a box works without a visit to the
+  Key Bindings page. Keypad only: a dial has no single press to open a box on.
+%>
+<%
+var __boxes = [
+  { value: 'lap-timing', label: 'Lap Timing', setting: 'blackBoxLapTiming', key: 'F1' },
+  { value: 'standings', label: 'Standings', setting: 'blackBoxStandings', key: 'F2' },
+  { value: 'relative', label: 'Relative', setting: 'blackBoxRelative', key: 'F3' },
+  { value: 'fuel', label: 'Fuel', setting: 'blackBoxFuel', key: 'F4' },
+  { value: 'tires', label: 'Tires', setting: 'blackBoxTires', key: 'F5' },
+  { value: 'tire-info', label: 'Tire Info', setting: 'blackBoxTireInfo', key: 'F6' },
+  { value: 'pit-stop', label: 'Pit-stop Adjustments', setting: 'blackBoxPitStop', key: 'F7' },
+  { value: 'in-car', label: 'In-car Adjustments', setting: 'blackBoxInCar', key: 'F8' },
+  { value: 'mirror', label: 'Quick Access', setting: 'blackBoxMirror', key: 'F9' },
+  { value: 'radio', label: 'Radio Adjustments', setting: 'blackBoxRadio', key: 'F10' },
+  { value: 'weather', label: 'Weather', setting: 'blackBoxWeather', key: 'F11' },
+];
+%>
+<div id="open-black-box" data-keypad-only>
+  <sdpi-item label="Open black box">
+    <sdpi-select setting="openBlackBox" default="none">
+      <option value="none">Don't open one</option>
+      <% __boxes.forEach(function (b) { %><option value="<%= b.value %>"><%= b.label %></option>
+      <% }); %>
+    </sdpi-select>
+  </sdpi-item>
+  <% __boxes.forEach(function (b) { %>
+  <div data-open-black-box="<%= b.value %>" style="display: none">
+    <sdpi-item label="<%= b.label %> key">
+      <ird-key-binding setting="<%= b.setting %>" default="<%= b.key %>" global></ird-key-binding>
+    </sdpi-item>
+  </div>
+  <% }); %>
+  <div class="ird-supporting-text" data-open-black-box-help style="display: none">
+    Opens this box when you press the key, and leaves it alone if it's already open.
+    It looks at the screen to tell, so the box's place has to be in view, with iRacing
+    in a borderless window. If it can't tell, it presses another box first and then this
+    one, which may flash. The key above has to match iRacing's, and every button shares it.
+  </div>
+</div>
+<style>
+  #open-black-box.hidden { display: none !important; }
+</style>
+<script>
+  (function () {
+    function sync() {
+      const root = document.getElementById("open-black-box");
+      const box = root?.querySelector('[setting="openBlackBox"]')?.value || "none";
+
+      root?.querySelectorAll("[data-open-black-box]").forEach((row) => {
+        row.style.display = row.getAttribute("data-open-black-box") === box ? "" : "none";
+      });
+      root?.querySelector("[data-open-black-box-help]")?.style.setProperty("display", box === "none" ? "none" : "block");
+    }
+
+    document.addEventListener("change", sync);
+    document.addEventListener("input", sync);
+    document.addEventListener("DOMContentLoaded", () => {
+      sync();
+      window.irdPoll?.(sync);
+    });
+  })();
+</script>

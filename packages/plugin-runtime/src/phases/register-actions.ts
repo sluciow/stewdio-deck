@@ -20,7 +20,13 @@ import {
 import { hasElevationMismatch, isIRacingActive } from "@iracedeck/deck-iracing";
 import { type UsageData, usageKeyOf, withUsageCounting } from "@iracedeck/usage-data";
 
-import { playPressSound, setReplayBusyIndicatorLogger, SHARED_ACTIONS } from "../actions.js";
+import {
+  initBlackBoxReader,
+  playPressSound,
+  setReplayBusyIndicatorLogger,
+  SHARED_ACTIONS,
+  withOpenBlackBox,
+} from "../actions.js";
 import type { Core, Input } from "../types.js";
 
 export function registerActions(core: Core, input: Input, usage: Pick<UsageData, "recorder">): void {
@@ -52,6 +58,11 @@ export function registerActions(core: Core, input: Input, usage: Pick<UsageData,
   // with the audio code in iracing-actions. Installed once, before the first
   // action registers, so no press can reach a wrapper without a player.
   initPressSounds({ play: playPressSound, logger: adapter.createLogger("PressSounds") });
+
+  // Stewdio Deck: a key's "Open black box" choice. Inside the press sounds, which
+  // the box must not delay, and inside the window focus, whose scope its key needs.
+  const blackBoxLogger = adapter.createLogger("BlackBox");
+  initBlackBoxReader(blackBoxLogger);
 
   // The shared list, then what only this host has (#1349). Registration order
   // across distinct UUIDs is not observable; each handler is keyed by its UUID.
@@ -94,7 +105,7 @@ export function registerActions(core: Core, input: Input, usage: Pick<UsageData,
     adapter.registerAction(
       action.uuid,
       withUsageCounting(
-        withWindowFocus(withPressSounds(withSimState(instance))),
+        withWindowFocus(withPressSounds(withOpenBlackBox(withSimState(instance), blackBoxLogger))),
         { key: usageKeyOf(action.uuid), ...action.usage },
         usage.recorder,
       ),

@@ -115,3 +115,7 @@ docs/superpowers/plans/*
 
 # Release packaging output (plugins and voice-pack archives); CI-only, but a local dry run of scripts/publish-voice-packs.mjs writes here too
 packed/
+
+# Stewdio Deck: made by stewdio-deck/make-plugin.mjs
+/stewdio-deck/*.sdPlugin/
+/stewdio-deck/*.streamDeckPlugin

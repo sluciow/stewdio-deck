@@ -7,7 +7,13 @@ sidebar:
     variant: tip
 ---
 
-Open any of iRacing's black box overlays directly, cycle through them sequentially, switch the open black box between its small and large size, or work the controls inside the open box — select a control, change it or toggle it. Direct-selection acts as a toggle — pressing a button opens the black box, and pressing it again while that black box is already selected closes it. Placed on a **Stream Deck+ dial** or a **Mirabox knob**, the same action becomes a black-box dial — turn to step through the boxes, or to select and adjust the open box's controls, and press to open one — see [On a dial](#on-a-dial) below.
+Open any of iRacing's black box overlays directly, cycle through them sequentially, switch the open black box between its small and large size, or work the controls inside the open box — select a control, change it or toggle it. Direct-selection acts as a toggle — pressing a button opens the black box, and pressing it again while that black box is already selected closes it, unless you turn on **Keep open**. Placed on a **Stream Deck+ dial** or a **Mirabox knob**, the same action becomes a black-box dial — turn to step through the boxes, or to select and adjust the open box's controls, and press to open one — see [On a dial](#on-a-dial) below.
+
+## Open a black box from any button
+
+Every key of every other action has an **Open black box** setting, near the bottom of its settings. Pick a box and the key does its own work first, then opens that box, so an **Add Fuel** key can also bring up **Fuel**. A box that is already open stays open. The default is **Don't open one**.
+
+It finds out which box is open the same way as [Keep open](#setting-keep-open) below, and uses the same key bindings. Dials don't have this setting.
 
 ## Modes
 
@@ -15,7 +21,7 @@ Select the mode from the **Mode** dropdown in the Property Inspector. In **Direc
 
 ### Direct
 
-Open a specific black box overlay. Pressing the button toggles the overlay — press once to open, press again to close. The **Black Box** setting picks which overlay the button controls.
+Open a specific black box overlay. Pressing the button toggles the overlay — press once to open, press again to close. Turn on **Keep open** to leave it open instead. The **Black Box** setting picks which overlay the button controls.
 
 #### Details
 
@@ -39,6 +45,14 @@ The overlay this button opens. Each option has its own key binding with the defa
 - **Quick Access** (default `F9`) — iRacing's Quick Access menu, the F9 black box since 2026 Season 4
 - **Radio Adjustments** (default `F10`) — Radio adjustments black box
 - **Weather** (default `F11`) — Weather black box
+
+#### Setting: Keep open
+
+Leaves the box open when you press the key while it is already showing (default off).
+
+iRacing never says which black box is open, so the plugin looks at the screen when you press the key. If your box is showing, it presses nothing. If not, it presses your box's key. This needs iRacing in a borderless window with the box in view, on Windows.
+
+When it can't tell what is on the screen, it switches to another box and straight back to yours. That needs a binding for this box and at least one other box; without both, the press does nothing. When either is a SimHub role, the other box may flash briefly.
 
 ---
 

@@ -13,9 +13,14 @@ import {
   resolveBlackBoxSettingKey,
 } from "./black-box-selector.js";
 
-const { mockTapBinding } = vi.hoisted(() => ({
-  mockTapBinding: vi.fn().mockResolvedValue(undefined),
-}));
+const { mockTapBinding, mockTapBindingSequence, mockIsBindingMissing, mockIsKeyboardBound, mockSimHubReachable } =
+  vi.hoisted(() => ({
+    mockTapBindingSequence: vi.fn().mockResolvedValue(true),
+    mockIsBindingMissing: vi.fn((_key: string) => false),
+    mockIsKeyboardBound: vi.fn((_key: string) => true),
+    mockSimHubReachable: vi.fn(() => true),
+    mockTapBinding: vi.fn().mockResolvedValue(undefined),
+  }));
 
 vi.mock("@iracedeck/icons/black-box-selector/lap-timing.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">lap-timing</svg>',
@@ -103,7 +108,9 @@ vi.mock("@iracedeck/deck-core", async () => {
       tapBinding = mockTapBinding;
       holdBinding = vi.fn().mockResolvedValue(undefined);
       releaseBinding = vi.fn().mockResolvedValue(undefined);
-      isBindingMissing = vi.fn(() => false);
+      isBindingMissing = vi.fn((key: string) => mockIsBindingMissing(key));
+      tapBindingSequence = mockTapBindingSequence;
+      isBindingKeyboardBound = mockIsKeyboardBound;
     },
     formatKeyBinding: vi.fn((b: { key: string; modifiers: string[] }) => {
       if (b.modifiers?.length) {
@@ -127,6 +134,7 @@ vi.mock("@iracedeck/deck-core", async () => {
     getDualPressThresholdMs: vi.fn(() => 500),
     LogLevel: { Info: 2 },
     parseKeyBinding: vi.fn(),
+    isSimHubReachable: mockSimHubReachable,
     resolveIconColors: vi.fn((_svg: unknown, _global: unknown, _overrides: unknown) => ({})),
     resolveBorderSettings: vi.fn((_svg: unknown, _global: unknown, _overrides?: unknown, _stateColor?: string) => ({
       enabled: false,
@@ -492,6 +500,92 @@ describe("BlackBoxSelector", () => {
         await action.onKeyDown(fakeEvent("a1", { mode: "toggle-size", blackBox: "fuel" }) as never);
 
         expect(mockTapBinding.mock.calls).toEqual([["blackBoxToggleSize"]]);
+      });
+    });
+
+    describe("Keep Open in Direct mode", () => {
+      beforeEach(() => {
+        mockTapBinding.mockResolvedValue(true);
+      });
+
+      afterEach(() => {
+        mockTapBinding.mockResolvedValue(undefined);
+        mockIsBindingMissing.mockImplementation(() => false);
+        mockIsKeyboardBound.mockImplementation(() => true);
+        mockSimHubReachable.mockReturnValue(true);
+      });
+
+      function press(settings: Record<string, unknown>) {
+        return action.onKeyDown(fakeEvent("a1", { mode: "direct", ...settings }) as never);
+      }
+
+      it.each(ALL_BLACK_BOXES.filter((box) => box !== "lap-timing"))(
+        "shows %s through Lap Timing in one sequence, never as a lone toggle",
+        async (blackBox) => {
+          await press({ blackBox, keepOpen: true });
+
+          expect(mockTapBindingSequence.mock.calls).toEqual([
+            [["blackBoxLapTiming", BLACK_BOX_GLOBAL_KEYS[blackBox]], 0],
+          ]);
+          expect(mockTapBinding).not.toHaveBeenCalled();
+        },
+      );
+
+      it("shows Lap Timing through another box", async () => {
+        await press({ blackBox: "lap-timing", keepOpen: true });
+
+        expect(mockTapBindingSequence).toHaveBeenCalledWith(["blackBoxStandings", "blackBoxLapTiming"], 0);
+      });
+
+      it("sends the same presses on a second push, so the box is left showing", async () => {
+        await press({ blackBox: "fuel", keepOpen: true });
+        await press({ blackBox: "fuel", keepOpen: true });
+
+        const [first, second] = mockTapBindingSequence.mock.calls;
+        expect(mockTapBindingSequence).toHaveBeenCalledTimes(2);
+        expect(second).toEqual(first);
+      });
+
+      it("taps the other box and then this one when this one is a SimHub role", async () => {
+        mockIsKeyboardBound.mockImplementation((key) => key !== "blackBoxFuel");
+
+        await press({ blackBox: "fuel", keepOpen: true });
+
+        expect(mockTapBindingSequence).not.toHaveBeenCalled();
+        expect(mockTapBinding.mock.calls).toEqual([["blackBoxLapTiming"], ["blackBoxFuel"]]);
+      });
+
+      it("presses nothing when SimHub is needed and not running", async () => {
+        mockIsKeyboardBound.mockImplementation((key) => key !== "blackBoxFuel");
+        mockSimHubReachable.mockReturnValue(false);
+
+        await press({ blackBox: "fuel", keepOpen: true });
+
+        expect(mockTapBinding).not.toHaveBeenCalled();
+      });
+
+      it("presses nothing when no other box is bound, since a lone press could close the box", async () => {
+        mockIsKeyboardBound.mockImplementation((key) => key === "blackBoxFuel");
+        mockIsBindingMissing.mockImplementation((key) => key !== "blackBoxFuel");
+
+        await press({ blackBox: "fuel", keepOpen: true });
+
+        expect(mockTapBindingSequence).not.toHaveBeenCalled();
+        expect(mockTapBinding).not.toHaveBeenCalled();
+      });
+
+      it.each([undefined, false, "false", 7])("still toggles with keepOpen %s", async (keepOpen) => {
+        await press({ blackBox: "fuel", keepOpen });
+
+        expect(mockTapBinding.mock.calls).toEqual([["blackBoxFuel"]]);
+        expect(mockTapBindingSequence).not.toHaveBeenCalled();
+      });
+
+      it("is ignored by the other modes", async () => {
+        await press({ mode: "next", keepOpen: true });
+
+        expect(mockTapBinding.mock.calls).toEqual([["blackBoxCycleNext"]]);
+        expect(mockTapBindingSequence).not.toHaveBeenCalled();
       });
     });
 

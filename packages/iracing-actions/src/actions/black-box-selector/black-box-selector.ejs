@@ -56,6 +56,37 @@
 					<option value="weather">Weather</option>
 				</sdpi-select>
 			</sdpi-item>
+
+			<!-- Direct mode: show the box instead of toggling it -->
+			<div id="keep-open-section">
+				<sdpi-item label="Keep open">
+					<sdpi-checkbox
+						id="keep-open"
+						setting="keepOpen"
+						label="Leave the box open when it is already showing"
+					></sdpi-checkbox>
+				</sdpi-item>
+				<div class="ird-supporting-text">
+					Without this, pressing the key again closes the box. It looks at the screen to
+					tell which box is open, so the box's place has to be in view, with iRacing in a
+					borderless window. If it can't tell, it presses another box first and then this
+					one, which may flash.
+				</div>
+				<%
+				// Every direct box, from the map the runtime prime resolver scans
+				// (black-box-prime-candidates.test.ts holds the list to it).
+				var __boxKeys = __comms.direct.binding.keyBy.map;
+				%>
+				<ird-black-box-caveat
+					id="keep-open-caveat"
+					enabled-setting="keepOpen"
+					target="<%= __boxKeys['lap-timing'] %>"
+					data-box-keys='<%= JSON.stringify(__boxKeys) %>'
+					candidates='<%= JSON.stringify(Object.values(__boxKeys)) %>'
+					message="Keep open needs a binding for this box, and for one other box to fall back on when the screen can't be read. Set them below."
+					simhub-message="When the screen can't be read, another box may flash before this one opens, because one of them is bound to a SimHub role."
+				></ird-black-box-caveat>
+			</div>
 		</div>
 
 		<!-- Dial settings — shown only when this instance is a dial (#808). The Mode
@@ -193,7 +224,7 @@
 			<%- include('dial-appearance') %>
 		</div>
 
-		<%- include('action-settings-footer') %>
+		<%- include('action-settings-footer', { noOpenBlackBox: true }) %>
 
 		<!-- Key-icon appearance — keypad only (a dial has no key icon). -->
 		<div id="keypad-appearance">
@@ -229,9 +260,23 @@
 				}
 			}
 
+			// The Keep open caveat re-reads its target on every poll, so pointing it at
+			// the chosen box is enough.
+			function syncKeepOpenTarget() {
+				const caveat = document.getElementById("keep-open-caveat");
+
+				if (!caveat) return;
+
+				const boxKeys = JSON.parse(caveat.dataset.boxKeys || "{}");
+				const target = boxKeys[document.getElementById("blackbox-select")?.value || "lap-timing"];
+
+				if (target && caveat.getAttribute("target") !== target) caveat.setAttribute("target", target);
+			}
+
 			function updateVisibility(mode) {
-				// Show the Black Box dropdown only in Direct mode
+				// Show the Black Box dropdown and Keep open only in Direct mode
 				document.getElementById("blackbox-item")?.classList.toggle("hidden", mode !== "direct");
+				document.getElementById("keep-open-section")?.classList.toggle("hidden", mode !== "direct");
 
 				// Show the Control dropdown and its help only in Selected Control mode (#1585)
 				const selectedControl = mode === "selected-control";
@@ -262,6 +307,15 @@
 							updateVisibility(currentMode);
 						}
 					});
+				}
+
+				const boxSelect = document.getElementById("blackbox-select");
+
+				if (boxSelect) {
+					syncKeepOpenTarget();
+					boxSelect.addEventListener("change", syncKeepOpenTarget);
+					boxSelect.addEventListener("input", syncKeepOpenTarget);
+					window.irdPoll(syncKeepOpenTarget);
 				}
 
 				const rotationSelect = document.querySelector('sdpi-select[setting="dial.rotation"]');

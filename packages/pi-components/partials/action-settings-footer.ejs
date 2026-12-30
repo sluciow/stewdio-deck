@@ -29,4 +29,8 @@
   docs link uses to close the page. The button itself, its warning banner and
   the reason they travel together live in `open-settings.ejs`.
 %>
+<% if (!locals.noOpenBlackBox) { %>
+<%# Stewdio Deck: the last of the action's own settings, the same on every action. %>
+<%- include('open-black-box') %>
+<% } %>
 <%- include('open-settings', { extraClass: 'ird-section-footer' }) %>

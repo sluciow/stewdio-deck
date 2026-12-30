@@ -15,6 +15,7 @@ import {
   type IDeckTouchTapEvent,
   type IDeckWillAppearEvent,
   type IDeckWillDisappearEvent,
+  isSimHubReachable,
   type PressShape,
   resolveBorderSettings,
   resolveGraphicSettings,
@@ -50,6 +51,7 @@ import {
   BLACK_BOX_SELECTED_CONTROL_KEYS,
   BLACK_BOX_SELECTED_CONTROLS,
   type BlackBoxSelectedControl,
+  showBlackBox,
 } from "../../shared/black-box.js";
 import { debugDroppedFields, parseKeepingValidFields } from "../../shared/keep-valid-settings.js";
 import { RepeatController, type RepeatOptions } from "../../shared/repeat-controller.js";
@@ -137,6 +139,14 @@ export const BlackBoxSelectorSettings = CommonSettings.extend({
       "weather",
     ])
     .default("lap-timing"),
+  // Direct mode only: show the box and leave it showing, rather than toggle it.
+  // Off by default, so a key stored before the option existed still toggles.
+  // Not z.coerce.boolean(), which maps the string "false" to true.
+  keepOpen: z
+    .union([z.boolean(), z.string()])
+    .transform((val) => val === true || val === "true")
+    .default(false)
+    .catch(false),
   // The press of the Selected Control mode (#1585). Kept while another mode is
   // chosen, as `blackBox` is, so switching back restores the user's choice.
   control: z.enum(BLACK_BOX_SELECTED_CONTROLS).default("next"),
@@ -311,6 +321,21 @@ export class BlackBoxSelector extends ConnectionStateAwareAction<BlackBoxSelecto
     this.logger.info("Key down received");
     const settings = this.parseSettings(ev.payload.settings);
     const settingKey = resolveBlackBoxSettingKey(settings);
+
+    // A box's own hotkey hides it when it is already showing, so Keep Open goes
+    // through the prime-then-target sequence, which always ends with it showing.
+    if (settings.mode === "direct" && settings.keepOpen) {
+      await showBlackBox(settings.blackBox, {
+        isConfigured: (key) => !this.isBindingMissing(key),
+        isKeyboardBound: (key) => this.isBindingKeyboardBound(key),
+        tapSequence: (keys, holdMs) => this.tapBindingSequence(keys, holdMs),
+        tap: (key) => this.tapBinding(key),
+        isSimHubReachable,
+        logger: this.logger,
+      });
+
+      return;
+    }
 
     // Toggle Size and the Selected Control presses need no #818 prime-then-target
     // sequence: they act on whatever box is shown, whichever it is (#1238, #1585).

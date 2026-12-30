@@ -27,19 +27,19 @@ describe("action-settings-footer.ejs in every action Property Inspector (#1024)"
   });
 
   it.each(TEMPLATES)("$name includes the footer exactly once", ({ source }) => {
-    expect(source.match(/include\('action-settings-footer'\)/g)).toHaveLength(1);
+    expect(source.match(/include\('action-settings-footer'[),]/g)).toHaveLength(1);
   });
 
   it.each(TEMPLATES)("$name puts it above the key-icon appearance settings", ({ source }) => {
     // Everything below the footer is this one key's appearance; everything
     // behind the button is every key's.
-    expect(source.indexOf("include('action-settings-footer')")).toBeLessThan(
+    expect(source.indexOf("include('action-settings-footer'")).toBeLessThan(
       source.indexOf("include('title-overrides')"),
     );
   });
 
   it.each(TEMPLATES)("$name keeps it outside every surface-conditional wrapper", ({ source }) => {
-    const footer = source.indexOf("include('action-settings-footer')");
+    const footer = source.indexOf("include('action-settings-footer'");
 
     for (const id of SURFACE_WRAPPERS) {
       const wrapper = wrapperRange(source, id);

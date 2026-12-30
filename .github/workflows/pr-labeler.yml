@@ -15,6 +15,7 @@ permissions:
 
 jobs:
   label:
+    if: github.repository == 'iracedeck/iracedeck'
     runs-on: ubuntu-latest
     steps:
       - name: Apply type label based on PR title

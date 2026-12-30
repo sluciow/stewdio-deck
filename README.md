@@ -1,3 +1,11 @@
+# Stewdio Deck
+
+Stewdio Deck is a changed version of [iRaceDeck](https://github.com/iracedeck/iracedeck) by Niklas Lampén. It is based on the original iRaceDeck project and is not affiliated with it or endorsed by its author. What is different, and how to get it: [stewdio-deck/README.md](stewdio-deck/README.md).
+
+Everything below is iRaceDeck's own README.
+
+---
+
 <p align="center">
   <img src="assets/iracedeck-logo-full-white.png" alt="iRaceDeck" width="400">
 </p>
