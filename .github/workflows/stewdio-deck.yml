@@ -1,7 +1,8 @@
 name: Stewdio Deck
 
 # Builds the Stream Deck plugin of this fork, ready to install. The steps up to
-# the build are those of release-pack.yml, which stays iRaceDeck's own.
+# the build are those of release-pack.yml, which stays iRaceDeck's own. A change
+# on master, such as a synced update from iRaceDeck, also becomes a release.
 on:
   workflow_dispatch:
   pull_request:
@@ -104,7 +105,8 @@ jobs:
       # The plugin's .sdignore keeps the development files it copies out of the
       # package.
       - name: Make Stewdio Deck
-        run: node stewdio-deck/make-plugin.mjs .black-box-reader/BlackBoxReader.exe
+        shell: pwsh
+        run: node stewdio-deck/make-plugin.mjs .black-box-reader/BlackBoxReader.exe (10000 + $env:GITHUB_RUN_NUMBER)
 
       - name: Pack
         shell: pwsh
@@ -117,3 +119,25 @@ jobs:
           name: stewdio-deck
           path: packed/com.stewdio.deck.streamDeckPlugin
           if-no-files-found: error
+
+  release:
+    if: github.ref == 'refs/heads/master' && github.event_name != 'pull_request'
+    needs: plugin
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: stewdio-deck
+
+      # Not a v tag: those start iRaceDeck's own release.
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version=$(unzip -p com.stewdio.deck.streamDeckPlugin com.stewdio.deck.sdPlugin/manifest.json | jq -r .Version)
+          gh release create "stewdio-$version" com.stewdio.deck.streamDeckPlugin \
+            --target "$GITHUB_SHA" --latest --title "Stewdio Deck $version" \
+            --notes "Download com.stewdio.deck.streamDeckPlugin and double-click it. Stewdio Deck is based on iRaceDeck and is not affiliated with it or endorsed by its author."

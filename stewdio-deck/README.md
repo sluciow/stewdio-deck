@@ -4,15 +4,23 @@ A Stream Deck plugin for iRacing, based on [iRaceDeck](https://github.com/iraced
 
 ## Get it
 
-1. Open the **Stewdio Deck** workflow under Actions and pick the newest green run.
-2. Download `stewdio-deck` at the bottom of the page and unzip it.
-3. Double-click `com.stewdio.deck.streamDeckPlugin`.
+1. Download `com.stewdio.deck.streamDeckPlugin` from the [newest release](https://github.com/sluciow/stewdio-deck/releases/latest).
+2. Double-click it. A newer version installs over the old one and keeps its settings.
 
 It runs beside iRaceDeck and has its own settings, so key bindings and SimHub roles have to be set in it once. Turn on the spoken Race Engineer in only one of the two, or you hear both.
 
 ## Open a black box from a button
 
 Every key has **Open black box** near the bottom of its settings. Pick a box: the key does its own work, then opens that box, and leaves it alone when it is already open. iRacing has to run in a borderless window with the box in view. When the screen can't be read, it presses another box first and then yours, as iRaceDeck does.
+
+## Take over iRaceDeck's updates
+
+1. On the front page of this repository, press **Sync fork**, then **Update branch**. Never press **Discard commits**: it removes everything that makes this Stewdio Deck.
+2. The workflow builds the plugin and publishes it as a new release, in about ten minutes.
+
+If GitHub says there are conflicts, they have to be merged by hand in a pull request. If the build stops at **Make Stewdio Deck**, iRaceDeck changed something that `make-plugin.mjs` or `settings-window.mjs` replaces, and the message says what.
+
+`master` is where iRaceDeck works on its next version, so it can hold things they haven't released yet.
 
 ## Make it yourself
 
