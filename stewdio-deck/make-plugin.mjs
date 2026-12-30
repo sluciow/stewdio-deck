@@ -12,10 +12,21 @@
  * or endorsed by its author. Their license ships with it unchanged.
  */
 import { BlobReader, BlobWriter, TextReader, ZipReader, ZipWriter } from "@zip.js/zip.js";
-import { cpSync, existsSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  cpSync,
+  existsSync,
+  globSync,
+  readdirSync,
+  readFileSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { colorControls, colorPage, colorParts, colorPicture, colorPlugin } from "./colors.mjs";
 import { DOWNLOAD, settingsWindow } from "./settings-window.mjs";
 
 const OLD = { id: "com.iracedeck.sd.core", name: "iRaceDeck" };
@@ -26,6 +37,8 @@ const source = path.join(here, `../packages/iracing-plugin-stream-deck/${OLD.id}
 
 /** Logs, and the native packages' development tools, whose links lead nowhere on Windows. */
 const LEFT_OUT = /[\\/](logs?|(audio|iracing)-native[\\/]node_modules)$/;
+
+const SCRIPT_COLORS = { "pi-components.js": colorParts, "sdpi-components.js": colorControls };
 
 const reId = (text) => text.replaceAll(OLD.id, NEW.id);
 const rebrand = (text) => reId(text).replaceAll(OLD.name, NEW.name);
@@ -75,7 +88,7 @@ export async function makePlugin({ readerExe, build, from = source, to = path.jo
   cpSync(from, to, { recursive: true, dereference: true, filter: (file) => !LEFT_OUT.test(file) });
 
   const bundle = path.join(to, "bin/plugin.js");
-  writeFileSync(bundle, rebrand(cutCalls(readFileSync(bundle, "utf8"))));
+  writeFileSync(bundle, colorPlugin(rebrand(cutCalls(readFileSync(bundle, "utf8")))));
 
   const manifestFile = path.join(to, "manifest.json");
   const manifest = JSON.parse(rebrand(readFileSync(manifestFile, "utf8")));
@@ -88,7 +101,9 @@ export async function makePlugin({ readerExe, build, from = source, to = path.jo
 
     const file = path.join(to, "ui", name);
     const text = readFileSync(file, "utf8").replaceAll("https://iracedeck.com/downloads/", DOWNLOAD);
-    writeFileSync(file, name === "settings-window.html" ? settingsWindow(reId(text), manifest.Version) : rebrand(text));
+    const own = name === "settings-window.html" ? settingsWindow(reId(text), manifest.Version) : rebrand(text);
+    const color = name.endsWith(".html") ? colorPage : SCRIPT_COLORS[name];
+    writeFileSync(file, color ? color(own) : own);
   }
 
   for (const name of readdirSync(to)) {
@@ -105,6 +120,10 @@ export async function makePlugin({ readerExe, build, from = source, to = path.jo
   // iRaceDeck's own profiles are already on the Stream Deck, so these wait until one is asked for.
   for (const profile of manifest.Profiles ?? []) profile.AutoInstall = false;
   writeFileSync(manifestFile, `${JSON.stringify(manifest, null, 2)}\n`);
+
+  for (const file of globSync("imgs/actions/**/{key,dial}*.svg", { cwd: to })) {
+    writeFileSync(path.join(to, file), colorPicture(readFileSync(path.join(to, file), "utf8")));
+  }
 
   const pictures = path.join(here, "imgs");
   for (const name of ["marketplace.png", "marketplace@2x.png", "category-icon.png", "category-icon@2x.png"]) {

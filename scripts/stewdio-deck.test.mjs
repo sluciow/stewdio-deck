@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { colorPage, colorPicture, colorPlugin } from "../stewdio-deck/colors.mjs";
 import { settingsWindow } from "../stewdio-deck/settings-window.mjs";
 
 const pane = (id, body) => `<section class="sw-pane" id="pane-${id}" hidden>${body}</section>`;
@@ -75,5 +76,31 @@ describe("Stewdio Deck's settings window", () => {
         "1",
       ),
     ).toThrow(/no privacy tab/);
+  });
+});
+
+describe("Stewdio Deck's colors", () => {
+  it("makes the keys gray and cream, and keeps colors that mean something", () => {
+    const made = colorPlugin(
+      `{"backgroundColor":"#2a3a4a","textColor":"#ffffff","graphic2Color":"#4fc3f7"},"border":{"color":"#5a6a7a"} "#8B1A1A" "#e74c3c"`,
+    );
+
+    expect(made).toBe(
+      `{"backgroundColor":"#333333","textColor":"#FFFCF1","graphic2Color":"#F78B2D"},"border":{"color":"#6b665c"} "#8B1A1A" "#e74c3c"`,
+    );
+    expect(colorPicture(`<rect fill="#1a3a1a"/>`)).toBe(`<rect fill="#333333"/>`);
+  });
+
+  it("stops when iRaceDeck's keys no longer use the colors it replaces", () => {
+    expect(() => colorPlugin("#ffffff #4fc3f7")).toThrow(/no longer in the plugin/);
+  });
+
+  it("colors the pages, and leaves the White and Black presets alone", () => {
+    const white = `<button class="ird-color-preset" data-bg="#ffffff" data-text="#000000">`;
+
+    expect(colorPage(`--sw-accent: #ce2128; ${white}`)).toBe(`--sw-accent: #F78B2D; ${white}`);
+    expect(colorPage(`<button class="ird-override-preset" data-bg="#3a2a2a" data-text="#ffffff">`)).toBe(
+      `<button class="ird-override-preset" data-bg="#333333" data-text="#FFFCF1">`,
+    );
   });
 });

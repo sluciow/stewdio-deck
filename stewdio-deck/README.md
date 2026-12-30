@@ -18,7 +18,7 @@ Every key has **Open black box** near the bottom of its settings. Pick a box: th
 1. On the front page of this repository, press **Sync fork**, then **Update branch**. Never press **Discard commits**: it removes everything that makes this Stewdio Deck.
 2. The workflow builds the plugin and publishes it as a new release, in about ten minutes.
 
-If GitHub says there are conflicts, they have to be merged by hand in a pull request. If the build stops at **Make Stewdio Deck**, iRaceDeck changed something that `make-plugin.mjs` or `settings-window.mjs` replaces, and the message says what.
+If GitHub says there are conflicts, they have to be merged by hand in a pull request. If the build stops at **Make Stewdio Deck**, iRaceDeck changed something that `make-plugin.mjs`, `settings-window.mjs` or `colors.mjs` replaces, and the message says what.
 
 `master` is where iRaceDeck works on its next version, so it can hold things they haven't released yet.
 
@@ -32,4 +32,4 @@ pnpm exec turbo run build --filter=@iracedeck/iracing-plugin-stream-deck
 node stewdio-deck/make-plugin.mjs <path to BlackBoxReader.exe>
 ```
 
-The workflow in `.github/workflows/stewdio-deck.yml` has every step. `make-plugin.mjs` changes the name, ID, pictures and settings folder in the built plugin, so the source stays close to iRaceDeck's.
+The workflow in `.github/workflows/stewdio-deck.yml` has every step. `make-plugin.mjs` changes the name, ID, pictures, colors and settings folder in the built plugin, so the source stays close to iRaceDeck's.
