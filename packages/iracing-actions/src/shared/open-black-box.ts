@@ -1,0 +1,70 @@
+/**
+ * "Open black box" on every key (Stewdio Deck): the box chosen in a key's
+ * `openBlackBox` setting is left showing after the key is pressed.
+ *
+ * One wrapper around every registered handler, applied in `plugin-runtime`'s
+ * `registerActions`, so no action implements it and one added later has it.
+ * The key's own work always goes first and is never held up: the box opens once
+ * the first press has gone out. That also keeps the box's key out of a chat
+ * message the action is typing, and leaves hold and long-press timing alone.
+ */
+import {
+  getBindingDispatcher,
+  getSimConnection,
+  type IDeckActionHandler,
+  type IDeckKeyDownEvent,
+  isSimHubReachable,
+} from "@iracedeck/deck-core";
+import type { ILogger } from "@iracedeck/logger";
+
+import { BLACK_BOX_GLOBAL_KEYS, type BlackBoxId, showBlackBox } from "./black-box.js";
+
+/** The box a key opens, or `null`. Never throws: the settings are as stored. */
+export function openBlackBoxOf(settings: unknown): BlackBoxId | null {
+  const box = (settings as Record<string, unknown> | null | undefined)?.openBlackBox;
+
+  return typeof box === "string" && Object.hasOwn(BLACK_BOX_GLOBAL_KEYS, box) ? (box as BlackBoxId) : null;
+}
+
+async function open(box: BlackBoxId, logger: ILogger): Promise<void> {
+  try {
+    const bindings = getBindingDispatcher();
+
+    await showBlackBox(box, {
+      isConfigured: (key) => bindings.isConfigured(key),
+      isKeyboardBound: (key) => bindings.isKeyboardBound(key),
+      tapSequence: (keys, holdMs) => bindings.tapSequence(keys, holdMs),
+      tap: (key) => bindings.tap(key),
+      isSimHubReachable,
+      logger,
+    });
+  } catch (error) {
+    logger.warn(`Couldn't open the black box: ${error instanceof Error ? error.message : String(error)}`);
+  }
+}
+
+/** Wrap a handler so its keys can open a black box. Everything else is the handler's own. */
+export function withOpenBlackBox<T>(handler: IDeckActionHandler<T>, logger: ILogger): IDeckActionHandler<T> {
+  if (!handler.onKeyDown) return handler;
+
+  const onKeyDown = async (ev: IDeckKeyDownEvent<T>): Promise<void> => {
+    const box = openBlackBoxOf(ev.payload.settings);
+
+    try {
+      await handler.onKeyDown!(ev);
+    } finally {
+      if (box && getSimConnection().isConnected()) void open(box, logger);
+    }
+  };
+
+  // Members are looked up on the handler, bound to it, so none is missed.
+  return new Proxy(handler, {
+    get(target, member) {
+      if (member === "onKeyDown") return onKeyDown;
+
+      const value: unknown = Reflect.get(target, member, target);
+
+      return typeof value === "function" ? value.bind(target) : value;
+    },
+  });
+}

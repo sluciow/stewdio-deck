@@ -1,6 +1,12 @@
 /**
  * Black-box selection shared across actions (issue #818).
  *
+ * Stewdio Deck reads the open box off the screen first (`black-box-reader.ts`):
+ * nothing is pressed when the target is already open, and only the target's own
+ * key when it is not. What follows is iRaceDeck's way, kept for when the screen
+ * can't be read (the box is covered, VR, full screen, no reader): it needs no
+ * reading, and always ends with the target showing.
+ *
  * Two facts drive this module:
  *
  * 1. Telemetry never reports which black box iRacing is currently showing.
@@ -35,6 +41,8 @@
  * this module's policy, not deck-core's.
  */
 import type { ILogger } from "@iracedeck/logger";
+
+import { readOpenBlackBox } from "./black-box-reader.js";
 
 /** Every iRacing black box, in the order the Black Box Selector lists them. */
 export type BlackBoxId =
@@ -133,6 +141,10 @@ export const PRIME_BLACK_BOX: BlackBoxId = "lap-timing";
  */
 export const BLACK_BOX_SEQUENCE_HOLD_MS = 0;
 
+/** How often to look for the box after pressing its key, and the pause between looks. */
+const SETTLE_LOOKS = 10;
+const SETTLE_PAUSE_MS = 60;
+
 /** Collaborators {@link showBlackBox} needs from the calling action. */
 export interface ShowBlackBoxDeps {
   /** Whether a binding (keyboard or SimHub) is set at this global-settings key. */
@@ -210,28 +222,61 @@ export function resetBlackBoxDispatchQueue(): void {
  * module header), never from `tapSequence` returning false. Runs only after every
  * earlier call has settled, so two dispatches never interleave their presses.
  *
- * @returns true when both presses were dispatched; false when it was skipped
+ * @returns true when the box was already open or its presses were dispatched; false when it was skipped
  *   (target unbound, no usable prime, a refused keyboard sequence, SimHub
  *   unreachable on the serialized path, or a serialized tap that did not go out).
  */
 export function showBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps): Promise<boolean> {
-  const dispatch = dispatchQueue.then(() => dispatchBlackBox(targetId, deps));
+  let settled: Promise<void> | undefined;
+  const dispatch = dispatchQueue.then(() =>
+    dispatchBlackBox(targetId, deps, () => {
+      settled = waitUntilShown(targetId, deps.logger);
+    }),
+  );
 
+  // The caller goes on once the key is out; the next call waits for the box to
+  // show, or a quick second press would read the screen too early and close it.
   dispatchQueue = dispatch.then(
-    () => undefined,
+    () => settled,
     () => undefined,
   );
 
   return dispatch;
 }
 
-async function dispatchBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps): Promise<boolean> {
+async function waitUntilShown(targetId: BlackBoxId, logger: ILogger): Promise<void> {
+  for (let look = 0; look < SETTLE_LOOKS; look++) {
+    await new Promise((resolve) => setTimeout(resolve, SETTLE_PAUSE_MS));
+
+    if ((await readOpenBlackBox()) === targetId) return;
+  }
+
+  logger.warn(`Pressed the ${targetId} black box's key, but the box didn't show. Is it the same key as in iRacing?`);
+}
+
+async function dispatchBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps, onPressed: () => void): Promise<boolean> {
   const targetKey = BLACK_BOX_GLOBAL_KEYS[targetId];
 
   if (!deps.isConfigured(targetKey)) {
     deps.logger.debug(`No binding for ${targetKey}, not showing the ${targetId} black box`);
 
     return false;
+  }
+
+  const open = await readOpenBlackBox();
+
+  if (open === targetId) {
+    deps.logger.debug(`The ${targetId} black box is already open`);
+
+    return true;
+  }
+
+  if (open !== null) {
+    const sent = await deps.tap(targetKey);
+
+    if (sent) onPressed();
+
+    return sent;
   }
 
   const primeKey = resolvePrimeKey(targetId, deps.isConfigured, deps.isKeyboardBound);

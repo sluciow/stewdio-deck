@@ -90,6 +90,7 @@ export const ACTION_HOOKS = [
   "applyRadarEnabled",
   "applyRadarVolume",
   "armFeatureGateSync",
+  "initBlackBoxReader",
   "isAudioPreviewKind",
   "isRaceEngineerEnabled",
   "isRadarEnabled",
@@ -153,6 +154,7 @@ export function actionsMock(): Record<string, unknown> {
   return {
     ...Object.fromEntries(ACTION_HOOKS.map((name) => [name, stub(name)])),
     BINDING_SETTING_KEYS: MOCK_BINDING_SETTING_KEYS,
+    withOpenBlackBox: (handler: unknown) => handler,
     CAMERA_EDITOR_SWAPPED_BINDING_DEFAULTS: [],
     CAR_CYCLE_BINDING_DEFAULTS: {},
     SETUP_CHASSIS_BINDING_KEY_RENAMES: {},

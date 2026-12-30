@@ -23,13 +23,9 @@ Toggle the fuel fill checkbox on or off via the iRacing SDK. The icon shows the 
 - **Default binding:** No keyboard binding
 - **Telemetry-aware icon:** Yes — shows the current refuel amount and an on/off indicator driven by `PitSvFlags.FuelFill`
 
-#### Setting: Show black box
+#### Setting: Open black box
 
-Off by default. When enabled, pressing the key opens iRacing's Fuel black box so you can watch the value change — most useful for the autofuel lap margin, which no telemetry reports.
-
-iRacing never reveals which black box is open, and a black box hotkey is a toggle, so iRaceDeck presses a different box first and then the Fuel box. With keyboard bindings, both keypresses are sent together as one keystroke, so iRacing almost always applies them in the same frame and you never see the first box. Very occasionally a single frame slips through and it flashes for an instant.
-
-Requires bindings for the **Fuel** black box and at least one other black box — a key or a SimHub role, set under **Related Key Bindings**. When a SimHub role is involved, the two presses go out one after the other, so the first box may flash briefly before the Fuel box opens. If either binding is missing, or a SimHub role is involved while SimHub is unreachable, no black box opens; the fuel change itself goes out as usual.
+Pick **Fuel** to have the key also open the Fuel black box, so you can watch the value change. This is most useful for the autofuel lap margin, which no telemetry reports. See [Open a black box from any button](/docs/actions/driving/black-box-selector/#open-a-black-box-from-any-button).
 
 ---
 
@@ -56,13 +52,9 @@ iRacing rounds every fuel request to the car's own fuel step: whole liters in mo
 - **GAL** — Gallons
 - **KG** — Kilograms, converted via the car's fuel weight from session data
 
-#### Setting: Show black box
+#### Setting: Open black box
 
-Off by default. When enabled, pressing the key opens iRacing's Fuel black box so you can watch the value change — most useful for the autofuel lap margin, which no telemetry reports.
-
-iRacing never reveals which black box is open, and a black box hotkey is a toggle, so iRaceDeck presses a different box first and then the Fuel box. With keyboard bindings, both keypresses are sent together as one keystroke, so iRacing almost always applies them in the same frame and you never see the first box. Very occasionally a single frame slips through and it flashes for an instant.
-
-Requires bindings for the **Fuel** black box and at least one other black box — a key or a SimHub role, set under **Related Key Bindings**. When a SimHub role is involved, the two presses go out one after the other, so the first box may flash briefly before the Fuel box opens. If either binding is missing, or a SimHub role is involved while SimHub is unreachable, no black box opens; the fuel change itself goes out as usual.
+Pick **Fuel** to have the key also open the Fuel black box, so you can watch the value change. This is most useful for the autofuel lap margin, which no telemetry reports. See [Open a black box from any button](/docs/actions/driving/black-box-selector/#open-a-black-box-from-any-button).
 
 ---
 
@@ -87,13 +79,9 @@ The decrement to subtract. Numeric — supports comma or period decimal separato
 - **GAL** — Gallons
 - **KG** — Kilograms, converted via the car's fuel weight from session data
 
-#### Setting: Show black box
+#### Setting: Open black box
 
-Off by default. When enabled, pressing the key opens iRacing's Fuel black box so you can watch the value change — most useful for the autofuel lap margin, which no telemetry reports.
-
-iRacing never reveals which black box is open, and a black box hotkey is a toggle, so iRaceDeck presses a different box first and then the Fuel box. With keyboard bindings, both keypresses are sent together as one keystroke, so iRacing almost always applies them in the same frame and you never see the first box. Very occasionally a single frame slips through and it flashes for an instant.
-
-Requires bindings for the **Fuel** black box and at least one other black box — a key or a SimHub role, set under **Related Key Bindings**. When a SimHub role is involved, the two presses go out one after the other, so the first box may flash briefly before the Fuel box opens. If either binding is missing, or a SimHub role is involved while SimHub is unreachable, no black box opens; the fuel change itself goes out as usual.
+Pick **Fuel** to have the key also open the Fuel black box, so you can watch the value change. This is most useful for the autofuel lap margin, which no telemetry reports. See [Open a black box from any button](/docs/actions/driving/black-box-selector/#open-a-black-box-from-any-button).
 
 ---
 
@@ -122,13 +110,9 @@ The target fuel amount. Numeric — supports comma or period decimal separators.
 - **GAL** — Gallons
 - **KG** — Kilograms, converted via the car's fuel weight from session data
 
-#### Setting: Show black box
+#### Setting: Open black box
 
-Off by default. When enabled, pressing the key opens iRacing's Fuel black box so you can watch the value change — most useful for the autofuel lap margin, which no telemetry reports.
-
-iRacing never reveals which black box is open, and a black box hotkey is a toggle, so iRaceDeck presses a different box first and then the Fuel box. With keyboard bindings, both keypresses are sent together as one keystroke, so iRacing almost always applies them in the same frame and you never see the first box. Very occasionally a single frame slips through and it flashes for an instant.
-
-Requires bindings for the **Fuel** black box and at least one other black box — a key or a SimHub role, set under **Related Key Bindings**. When a SimHub role is involved, the two presses go out one after the other, so the first box may flash briefly before the Fuel box opens. If either binding is missing, or a SimHub role is involved while SimHub is unreachable, no black box opens; the fuel change itself goes out as usual.
+Pick **Fuel** to have the key also open the Fuel black box, so you can watch the value change. This is most useful for the autofuel lap margin, which no telemetry reports. See [Open a black box from any button](/docs/actions/driving/black-box-selector/#open-a-black-box-from-any-button).
 
 ---
 
@@ -142,13 +126,9 @@ Clear the pending fuel request via the iRacing SDK. Removes the fuel line from t
 - **Default binding:** No keyboard binding
 - **Telemetry-aware icon:** No
 
-#### Setting: Show black box
+#### Setting: Open black box
 
-Off by default. When enabled, pressing the key opens iRacing's Fuel black box so you can watch the value change — most useful for the autofuel lap margin, which no telemetry reports.
-
-iRacing never reveals which black box is open, and a black box hotkey is a toggle, so iRaceDeck presses a different box first and then the Fuel box. With keyboard bindings, both keypresses are sent together as one keystroke, so iRacing almost always applies them in the same frame and you never see the first box. Very occasionally a single frame slips through and it flashes for an instant.
-
-Requires bindings for the **Fuel** black box and at least one other black box — a key or a SimHub role, set under **Related Key Bindings**. When a SimHub role is involved, the two presses go out one after the other, so the first box may flash briefly before the Fuel box opens. If either binding is missing, or a SimHub role is involved while SimHub is unreachable, no black box opens; the fuel change itself goes out as usual.
+Pick **Fuel** to have the key also open the Fuel black box, so you can watch the value change. This is most useful for the autofuel lap margin, which no telemetry reports. See [Open a black box from any button](/docs/actions/driving/black-box-selector/#open-a-black-box-from-any-button).
 
 ---
 
@@ -162,13 +142,9 @@ Toggle iRacing's autofuel checkbox on or off. The icon shows a green ON / red OF
 - **Default binding:** No default key binding
 - **Telemetry-aware icon:** Yes — shows an on/off indicator driven by `dpFuelAutoFillActive`
 
-#### Setting: Show black box
+#### Setting: Open black box
 
-Off by default. When enabled, pressing the key opens iRacing's Fuel black box so you can watch the value change — most useful for the autofuel lap margin, which no telemetry reports.
-
-iRacing never reveals which black box is open, and a black box hotkey is a toggle, so iRaceDeck presses a different box first and then the Fuel box. With keyboard bindings, both keypresses are sent together as one keystroke, so iRacing almost always applies them in the same frame and you never see the first box. Very occasionally a single frame slips through and it flashes for an instant.
-
-Requires bindings for the **Fuel** black box and at least one other black box — a key or a SimHub role, set under **Related Key Bindings**. When a SimHub role is involved, the two presses go out one after the other, so the first box may flash briefly before the Fuel box opens. If either binding is missing, or a SimHub role is involved while SimHub is unreachable, no black box opens; the fuel change itself goes out as usual.
+Pick **Fuel** to have the key also open the Fuel black box, so you can watch the value change. This is most useful for the autofuel lap margin, which no telemetry reports. See [Open a black box from any button](/docs/actions/driving/black-box-selector/#open-a-black-box-from-any-button).
 
 ---
 
@@ -182,13 +158,9 @@ Raise the autofuel lap margin by one. Pressing the button taps the iRacing "Lap 
 - **Default binding:** No default key binding
 - **Telemetry-aware icon:** No
 
-#### Setting: Show black box
+#### Setting: Open black box
 
-Off by default. When enabled, pressing the key opens iRacing's Fuel black box so you can watch the value change — most useful for the autofuel lap margin, which no telemetry reports.
-
-iRacing never reveals which black box is open, and a black box hotkey is a toggle, so iRaceDeck presses a different box first and then the Fuel box. With keyboard bindings, both keypresses are sent together as one keystroke, so iRacing almost always applies them in the same frame and you never see the first box. Very occasionally a single frame slips through and it flashes for an instant.
-
-Requires bindings for the **Fuel** black box and at least one other black box — a key or a SimHub role, set under **Related Key Bindings**. When a SimHub role is involved, the two presses go out one after the other, so the first box may flash briefly before the Fuel box opens. If either binding is missing, or a SimHub role is involved while SimHub is unreachable, no black box opens; the fuel change itself goes out as usual.
+Pick **Fuel** to have the key also open the Fuel black box, so you can watch the value change. This is most useful for the autofuel lap margin, which no telemetry reports. See [Open a black box from any button](/docs/actions/driving/black-box-selector/#open-a-black-box-from-any-button).
 
 ---
 
@@ -202,13 +174,9 @@ Lower the autofuel lap margin by one. Pressing the button taps the iRacing "Lap 
 - **Default binding:** No default key binding
 - **Telemetry-aware icon:** No
 
-#### Setting: Show black box
+#### Setting: Open black box
 
-Off by default. When enabled, pressing the key opens iRacing's Fuel black box so you can watch the value change — most useful for the autofuel lap margin, which no telemetry reports.
-
-iRacing never reveals which black box is open, and a black box hotkey is a toggle, so iRaceDeck presses a different box first and then the Fuel box. With keyboard bindings, both keypresses are sent together as one keystroke, so iRacing almost always applies them in the same frame and you never see the first box. Very occasionally a single frame slips through and it flashes for an instant.
-
-Requires bindings for the **Fuel** black box and at least one other black box — a key or a SimHub role, set under **Related Key Bindings**. When a SimHub role is involved, the two presses go out one after the other, so the first box may flash briefly before the Fuel box opens. If either binding is missing, or a SimHub role is involved while SimHub is unreachable, no black box opens; the fuel change itself goes out as usual.
+Pick **Fuel** to have the key also open the Fuel black box, so you can watch the value change. This is most useful for the autofuel lap margin, which no telemetry reports. See [Open a black box from any button](/docs/actions/driving/black-box-selector/#open-a-black-box-from-any-button).
 
 ---
 

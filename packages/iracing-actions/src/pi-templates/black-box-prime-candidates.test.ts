@@ -24,7 +24,7 @@ import { ACTIONS_DIR, readActionsData } from "./action-templates.test-support.js
 type AnyFunction = (...args: any[]) => any;
 
 /** The pages known to carry the caveat today; the scan below finds any other. */
-const CAVEAT_PAGES = ["fuel-service", "setup-chassis"];
+const CAVEAT_PAGES = ["black-box-selector"];
 
 const CAVEAT_TAG = /<ird-black-box-caveat\b[^>]*>/g;
 
@@ -103,6 +103,13 @@ describe("black-box prime candidates in the Property Inspectors (#1238)", () => 
 
       expect(candidatesOf(tag), page).toEqual(expected);
     }
+  });
+
+  it("gives the Black Box Selector's Keep open caveat the binding of every box it can point at", () => {
+    const [tag] = pages.get("black-box-selector")!.match(CAVEAT_TAG)!;
+    const map = /\bdata-box-keys='([^']*)'/.exec(tag)![1].replace(/&#34;|&quot;/g, '"');
+
+    expect(JSON.parse(map)).toEqual(BLACK_BOX_GLOBAL_KEYS);
   });
 
   it("leaves out every non-box row of the Black Box key-binding group", () => {

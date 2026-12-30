@@ -73,6 +73,8 @@ export { availableProfilesForDevice } from "./shared/profile-entries.js";
 // The replay busy indicator (#1437) has no registration entry point of its
 // own, so the composition root sets its logger once, before the replay
 // actions are constructed (#1467).
+export { initBlackBoxReader } from "./shared/black-box-reader.js";
+export { withOpenBlackBox } from "./shared/open-black-box.js";
 export { setReplayBusyIndicatorLogger } from "./shared/replay-busy-indicator.js";
 export { PIT_QUICK_ACTIONS_UUID, PitQuickActions } from "./actions/pit-quick-actions/pit-quick-actions.js";
 export { RACE_ADMIN_UUID, RaceAdmin } from "./actions/race-admin/race-admin.js";

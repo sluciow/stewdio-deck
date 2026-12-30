@@ -31,6 +31,7 @@ vi.mock("../actions.js", async () => {
       "com.iracedeck.sd.core.replay-control",
     ].map(entry),
     STREAM_DECK_ACTIONS: [],
+    withOpenBlackBox: (handler: unknown) => handler,
   };
 });
 
