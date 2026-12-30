@@ -1,0 +1,13 @@
+# Stewdio Deck
+
+Stewdio Deck is a changed version of [iRaceDeck](https://github.com/iracedeck/iracedeck) by Niklas Lampén. It is not affiliated with iRaceDeck or endorsed by its author. Please don't ask iRaceDeck for help with it.
+
+It is under the [iRaceDeck Non-Commercial License](https://github.com/iracedeck/iracedeck/blob/master/LICENSE), which ships with it as `LICENSE`. The changed source is at <https://github.com/sluciow/stewdio-deck>.
+
+What is different:
+
+- Every button has an **Open black box** choice. It reads the screen with [Black box reader](https://github.com/sluciow/black-box-reader) (MIT) to see which box is open, and only presses a key when it has to.
+- **Black Box Selector** has **Keep open** in Direct mode.
+- **Show black box** on Fuel Service and Setup Chassis is gone, because Open black box replaces it.
+- It has its own plugin ID, name, pictures and settings folder, so it runs beside iRaceDeck.
+- It sends no usage counts to iRaceDeck and doesn't show their update notices.

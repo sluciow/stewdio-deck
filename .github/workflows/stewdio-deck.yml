@@ -1,0 +1,114 @@
+name: Stewdio Deck
+
+# Builds the Stream Deck plugin of this fork, ready to install. The steps up to
+# the build are those of release-pack.yml, which stays iRaceDeck's own.
+on:
+  workflow_dispatch:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: stewdio-deck-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plugin:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # The program that says which black box is open, at one fixed version.
+      - uses: actions/checkout@v7
+        with:
+          repository: sluciow/black-box-reader
+          ref: fbccab35439bac9087c46761c7b71362b6334841
+          path: .black-box-reader
+
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          version: 12.6.0
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: pnpm
+
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: .black-box-reader/go.mod
+          cache-dependency-path: .black-box-reader/go.sum
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Fetched once here with retries, as in release-pack.yml.
+      - name: Fetch node-gyp headers
+        shell: pwsh
+        timeout-minutes: 13
+        run: |
+          $gyp = "packages/iracing-native/node_modules/node-gyp/bin/node-gyp.js"
+          if (-not (Test-Path $gyp)) { throw "node-gyp not found at $gyp; is it still a devDependency of iracing-native?" }
+          $attempts = 3
+          for ($attempt = 1; $attempt -le $attempts; $attempt++) {
+            $p = Start-Process node -ArgumentList $gyp, "install" -NoNewWindow -PassThru
+            $null = $p.Handle
+            if ($p.WaitForExit(240000)) {
+              if ($p.ExitCode -eq 0) { exit 0 }
+              Write-Host "::warning::node-gyp install failed (exit $($p.ExitCode)), attempt $attempt of $attempts"
+            } else {
+              $p.Kill($true)
+              $p.WaitForExit()
+              Write-Host "::warning::node-gyp install timed out after 240 s, attempt $attempt of $attempts"
+            }
+          }
+          throw "Could not fetch the node-gyp headers in $attempts attempts"
+
+      # Saves node-gyp a slow search for Visual Studio, as in release-pack.yml.
+      - name: Point node-gyp at Visual Studio
+        shell: pwsh
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -version "[16.0,19.0)" -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "vswhere found no Visual Studio 2019-2026 with the x64 C++ tools" }
+          $names = "VCINSTALLDIR", "VSCMD_VER", "WindowsSDKVersion"
+          $vars = @{}
+          cmd /c "`"$vs\Common7\Tools\VsDevCmd.bat`" -arch=x64 -host_arch=x64 -no_logo && set" | ForEach-Object {
+            if ($_ -match "^($($names -join '|'))=(.*)$") { $vars[$matches[1]] = $matches[2] }
+          }
+          foreach ($name in $names) {
+            if (-not $vars[$name]) { throw "VsDevCmd did not set $name" }
+            Write-Host "$name=$($vars[$name])"
+            "$name=$($vars[$name])" >> $env:GITHUB_ENV
+          }
+
+      - name: Build the plugin
+        run: pnpm exec turbo run build --filter=@iracedeck/iracing-plugin-stream-deck
+
+      - name: Build Black box reader
+        working-directory: .black-box-reader
+        env:
+          CGO_ENABLED: '0'
+        run: |
+          go test ./...
+          go build -trimpath -ldflags="-s -w -H=windowsgui" -o BlackBoxReader.exe .
+
+      # The plugin's .sdignore keeps the development files it copies out of the
+      # package.
+      - name: Make Stewdio Deck
+        run: node stewdio-deck/make-plugin.mjs .black-box-reader/BlackBoxReader.exe
+
+      - name: Pack
+        shell: pwsh
+        run: |
+          npx --yes @elgato/cli@1.7.4 pack stewdio-deck/com.stewdio.deck.sdPlugin -o packed
+          if ($LASTEXITCODE -ne 0) { throw "Pack failed (exit $LASTEXITCODE)" }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: stewdio-deck
+          path: packed/com.stewdio.deck.streamDeckPlugin
+          if-no-files-found: error
