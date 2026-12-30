@@ -85,6 +85,11 @@ jobs:
             "$name=$($vars[$name])" >> $env:GITHUB_ENV
           }
 
+      # One at a time: both link through Visual Studio's one PDB server, and side
+      # by side that failed once with LNK1318.
+      - name: Build the native parts
+        run: pnpm exec turbo run build --concurrency=1 --filter=@iracedeck/audio-native --filter=@iracedeck/iracing-native
+
       - name: Build the plugin
         run: pnpm exec turbo run build --filter=@iracedeck/iracing-plugin-stream-deck
 
