@@ -28,7 +28,8 @@ function change(text, from, to, what) {
 const section = (className, title) =>
   new RegExp(`<section class="${className}">\\s*<h3 class="[\\w-]+">${title}</h3>(?:(?!<section)[\\s\\S])*?</section>`);
 
-const link = (href, text) => `<a href="${href}" target="_blank" rel="noopener noreferrer">${text}</a>`;
+const link = (href, text) =>
+  `<a href="${href}" target="_blank" rel="noopener noreferrer" style="color: inherit">${text}</a>`;
 const paragraphs = (...lines) => lines.map((line) => `<p class="sw-gs-p">${line}</p>`).join("\n");
 
 const ORIGIN = `Stewdio Deck is a changed version of ${link("https://github.com/iracedeck/iracedeck", "iRaceDeck")} by Niklas Lampén. It is based on the original iRaceDeck project and is not affiliated with it or endorsed by its author.`;
