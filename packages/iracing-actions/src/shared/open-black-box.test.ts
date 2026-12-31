@@ -1,7 +1,7 @@
 import type { ILogger } from "@iracedeck/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { readOpenBlackBox, setBlackBoxReader } from "./black-box-reader.js";
+import { ReaderProcess, readOpenBlackBox, setBlackBoxReader, waitForBlackBox } from "./black-box-reader.js";
 import { resetBlackBoxDispatchQueue, showBlackBox } from "./black-box.js";
 import { openBlackBoxOf, withOpenBlackBox } from "./open-black-box.js";
 
@@ -160,12 +160,97 @@ describe("showBlackBox with the reader", () => {
 
       return true;
     });
-    setBlackBoxReader(async () => shown, logger);
+    setBlackBoxReader(async (question) => {
+      if (question === "until Fuel") await vi.waitFor(() => expect(shown).toBe("Fuel"));
 
-    await Promise.all([showBlackBox("fuel", deps), showBlackBox("fuel", deps)]);
+      return shown;
+    }, logger);
+
+    const first = showBlackBox("fuel", deps);
+    await vi.waitFor(() => expect(open).toBe("Fuel"));
+    await Promise.all([first, showBlackBox("fuel", deps)]);
 
     expect(open).toBe("Fuel");
     expect(bindings.tap).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("showBlackBox with presses coming in faster than boxes open", () => {
+  const deps = { ...bindings, isSimHubReachable: () => true, logger };
+
+  it("opens the last box asked for, and none of those still waiting", async () => {
+    const state = game("None");
+    const first = showBlackBox("fuel", deps);
+    await vi.waitFor(() => expect(state.open).toBe("Fuel"));
+
+    await Promise.all([
+      first,
+      ...(["mirror", "fuel", "mirror", "tires"] as const).map((box) => showBlackBox(box, deps)),
+    ]);
+
+    expect(state.open).toBe("Tires");
+    expect(bindings.tap.mock.calls).toEqual([["blackBoxFuel"], ["blackBoxTires"]]);
+  });
+
+  it("isn't put off by a newer press for a box without a key", async () => {
+    const state = game("None");
+    bindings.isConfigured.mockImplementation((key) => key !== "blackBoxRadio");
+
+    await Promise.all([showBlackBox("fuel", deps), showBlackBox("radio", deps)]);
+
+    expect(state.open).toBe("Fuel");
+    bindings.isConfigured.mockReset().mockReturnValue(true);
+  });
+});
+
+describe("waitForBlackBox", () => {
+  it("asks for the box by the reader's name", async () => {
+    const reader = vi.fn(async () => "Quick Settings");
+    setBlackBoxReader(reader);
+
+    expect(await waitForBlackBox("mirror")).toBe(true);
+    expect(await waitForBlackBox("fuel")).toBe(false);
+    expect(reader.mock.calls).toEqual([["until Quick Settings"], ["until Fuel"]]);
+  });
+});
+
+describe("ReaderProcess", () => {
+  /** A stand-in for the program, which counts its own answers and does what a question says. */
+  const program = `
+    let n = 0;
+    require("node:readline").createInterface({ input: process.stdin }).on("line", (line) => {
+      if (line === "close") process.exit(3);
+      if (line !== "hang") console.log(line === "read" ? "answer " + ++n : "! no " + line);
+    });`;
+  let reader: ReaderProcess;
+
+  beforeEach(() => (reader = new ReaderProcess(process.execPath, ["-e", program], 1500)));
+  afterEach(() => reader.stop());
+
+  it("keeps one program for every question, and matches the answers up", async () => {
+    const answers = await Promise.allSettled([reader.ask("read"), reader.ask("title"), reader.ask("read")]);
+
+    expect(answers.map((a) => (a.status === "fulfilled" ? a.value : a.reason.message))).toEqual([
+      "answer 1",
+      "no title",
+      "answer 2",
+    ]);
+    expect(await reader.ask("read")).toBe("answer 3");
+  });
+
+  it("starts a new one when it closed, hung or was stopped", async () => {
+    await expect(reader.ask("close")).rejects.toThrow("The reader closed (3)");
+    expect(await reader.ask("read")).toBe("answer 1");
+
+    await expect(reader.ask("hang")).rejects.toThrow("No answer in 1500 ms");
+    expect(await reader.ask("read")).toBe("answer 1");
+
+    reader.stop();
+    expect(await reader.ask("read")).toBe("answer 1");
+  });
+
+  it("says so when the program can't be started", async () => {
+    await expect(new ReaderProcess("/no/such/program").ask("read")).rejects.toThrow();
   });
 });
 
