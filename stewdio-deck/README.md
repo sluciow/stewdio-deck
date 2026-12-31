@@ -11,7 +11,7 @@ It runs beside iRaceDeck and has its own settings, so key bindings and SimHub ro
 
 ## Open a black box from a button
 
-Every key has **Open black box** near the bottom of its settings. Pick a box: the key does its own work, then opens that box, and leaves it alone when it is already open. iRacing has to run in a borderless window with the box in view. When the screen can't be read, it presses another box first and then yours, as iRaceDeck does.
+Every key has **Open black box** near the bottom of its settings. Pick a box: the key does its own work, then opens that box, and leaves it alone when it is already open. iRacing has to run in a borderless window with the box in view. When the screen can't be read, it presses another box first and then yours, as iRaceDeck does. When you press several keys quickly, only the last one's box opens.
 
 ## Take over iRaceDeck's updates
 

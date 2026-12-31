@@ -42,7 +42,7 @@
  */
 import type { ILogger } from "@iracedeck/logger";
 
-import { readOpenBlackBox } from "./black-box-reader.js";
+import { hasBlackBoxReader, readOpenBlackBox, waitForBlackBox } from "./black-box-reader.js";
 
 /** Every iRacing black box, in the order the Black Box Selector lists them. */
 export type BlackBoxId =
@@ -141,10 +141,6 @@ export const PRIME_BLACK_BOX: BlackBoxId = "lap-timing";
  */
 export const BLACK_BOX_SEQUENCE_HOLD_MS = 0;
 
-/** How often to look for the box after pressing its key, and the pause between looks. */
-const SETTLE_LOOKS = 10;
-const SETTLE_PAUSE_MS = 60;
-
 /** Collaborators {@link showBlackBox} needs from the calling action. */
 export interface ShowBlackBoxDeps {
   /** Whether a binding (keyboard or SimHub) is set at this global-settings key. */
@@ -208,6 +204,9 @@ export function resolvePrimeKey(
  */
 let dispatchQueue: Promise<void> = Promise.resolve();
 
+/** Counts the calls, so one still in the queue knows when a newer one replaces it. */
+let newestTurn = 0;
+
 /**
  * @internal Exported for testing — drop whatever the queue is waiting on.
  */
@@ -221,18 +220,28 @@ export function resetBlackBoxDispatchQueue(): void {
  * Chooses the atomic or the serialized path from the bindings up front (see the
  * module header), never from `tapSequence` returning false. Runs only after every
  * earlier call has settled, so two dispatches never interleave their presses.
+ * With the screen reader, a call still waiting when a newer one arrives is
+ * dropped: only the last box asked for has to end up showing.
  *
- * @returns true when the box was already open or its presses were dispatched; false when it was skipped
+ * @returns true when the box was already open, its presses were dispatched or a newer call replaced this one; false when it was skipped
  *   (target unbound, no usable prime, a refused keyboard sequence, SimHub
  *   unreachable on the serialized path, or a serialized tap that did not go out).
  */
 export function showBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps): Promise<boolean> {
+  // An unbound box opens nothing, so it replaces nothing either.
+  const turn = deps.isConfigured(BLACK_BOX_GLOBAL_KEYS[targetId]) ? ++newestTurn : newestTurn;
   let settled: Promise<void> | undefined;
-  const dispatch = dispatchQueue.then(() =>
-    dispatchBlackBox(targetId, deps, () => {
+  const dispatch = dispatchQueue.then(() => {
+    if (turn < newestTurn && hasBlackBoxReader()) {
+      deps.logger.debug(`Not showing the ${targetId} black box: a newer press came in`);
+
+      return true;
+    }
+
+    return dispatchBlackBox(targetId, deps, () => {
       settled = waitUntilShown(targetId, deps.logger);
-    }),
-  );
+    });
+  });
 
   // The caller goes on once the key is out; the next call waits for the box to
   // show, or a quick second press would read the screen too early and close it.
@@ -245,11 +254,7 @@ export function showBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps): Prom
 }
 
 async function waitUntilShown(targetId: BlackBoxId, logger: ILogger): Promise<void> {
-  for (let look = 0; look < SETTLE_LOOKS; look++) {
-    await new Promise((resolve) => setTimeout(resolve, SETTLE_PAUSE_MS));
-
-    if ((await readOpenBlackBox()) === targetId) return;
-  }
+  if (await waitForBlackBox(targetId)) return;
 
   logger.warn(`Pressed the ${targetId} black box's key, but the box didn't show. Is it the same key as in iRacing?`);
 }
