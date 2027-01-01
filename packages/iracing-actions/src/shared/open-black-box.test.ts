@@ -143,8 +143,24 @@ describe("withOpenBlackBox", () => {
 
     const wrapped = withOpenBlackBox(new Action() as never, logger);
 
-    expect((wrapped.onKeyUp as unknown as () => string)()).toBe("mine");
+    expect(wrapped.onKeyUp!(press({}))).toBe("mine");
     expect(wrapped.onDialDown).toBeUndefined();
+  });
+
+  it("turns off iRaceDeck's Show black box, which no longer has a setting", async () => {
+    const seen: unknown[] = [];
+    const see = async (ev: { payload: { settings: unknown } }): Promise<void> => void seen.push(ev.payload.settings);
+    const wrapped = withOpenBlackBox({ onKeyDown: see, onKeyUp: see }, logger);
+    const stored = { mode: "add-fuel", showBlackBox: true };
+
+    await wrapped.onKeyDown!(press(stored));
+    await wrapped.onKeyUp!(press(stored));
+
+    expect(seen).toEqual([
+      { mode: "add-fuel", showBlackBox: false },
+      { mode: "add-fuel", showBlackBox: false },
+    ]);
+    expect(stored.showBlackBox).toBe(true);
   });
 });
 
@@ -172,6 +188,66 @@ describe("showBlackBox with the reader", () => {
 
     expect(open).toBe("Fuel");
     expect(bindings.tap).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("showBlackBox when the screen can't be read at first", () => {
+  it.each([
+    ["keys", true],
+    ["SimHub roles", false],
+  ])("two quick presses leave the box open, with %s", async (_what, keyboard) => {
+    const names: Record<string, string> = { blackBoxFuel: "Fuel", blackBoxLapTiming: "Lap Timing" };
+    const keys: string[] = [];
+    let shown = "None";
+    let open = "None";
+    const tap = async (key: string): Promise<boolean> => {
+      keys.push(key);
+      open = open === names[key] ? "None" : names[key];
+      const next = open;
+      setTimeout(() => (shown = next), 100);
+
+      return true;
+    };
+    const deps = {
+      ...bindings,
+      isKeyboardBound: () => keyboard,
+      isSimHubReachable: () => true,
+      logger,
+      tap,
+      tapSequence: async (all: string[]) => {
+        for (const key of all) await tap(key);
+
+        return true;
+      },
+    };
+    let failed = false;
+    setBlackBoxReader(async (question) => {
+      if (!failed) {
+        failed = true;
+        throw new Error("a window is over it");
+      }
+
+      if (question === "until Fuel") await vi.waitFor(() => expect(shown).toBe("Fuel"));
+
+      return shown;
+    }, logger);
+
+    const first = showBlackBox("fuel", deps);
+    await vi.waitFor(() => expect(open).toBe("Fuel"));
+    await Promise.all([first, showBlackBox("fuel", deps)]);
+
+    expect(open).toBe("Fuel");
+    expect(keys).toEqual(["blackBoxLapTiming", "blackBoxFuel"]);
+  });
+
+  it("doesn't blame the key when it can't tell if the box showed", async () => {
+    setBlackBoxReader(async () => {
+      throw new Error("a window is over it");
+    }, logger);
+    await showBlackBox("fuel", { ...bindings, isSimHubReachable: () => true, logger });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(logger.warn).not.toHaveBeenCalled();
   });
 });
 
