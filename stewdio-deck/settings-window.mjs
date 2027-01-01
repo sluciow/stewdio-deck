@@ -66,9 +66,13 @@ const UPDATES = `<section class="ird-sw-card">
   </div>
 </section>`;
 
+/** The picture is the header's, which make-plugin.mjs puts there under iRaceDeck's file name. */
+const LOGO = `<img src="iracedeck-logo.png" alt="Stewdio Deck" style="display: block; height: 72px; margin: 4px 0 20px" />`;
+
 /** What each pane becomes. A pane that isn't here only gets the new name. */
 const PANES = {
   "getting-started": (pane) => {
+    pane = change(pane, /(?=<h2>Getting Started<\/h2>)/, `${LOGO}\n`, "Getting Started heading");
     pane = change(pane, section("sw-gs-section", "How often you hear from us"), "", "part about release notes");
     pane = change(pane, section("sw-gs-section", "Help shape iRaceDeck"), "", "part about usage data");
     pane = change(pane, /<li><a href="https:\/\/discord\.gg\/[^\n]*<\/li>/, "", "Discord link");

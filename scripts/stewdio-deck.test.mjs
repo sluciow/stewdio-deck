@@ -17,7 +17,7 @@ function page(change = (text) => text) {
       `<button class="sw-nav-item" data-pane="support" type="button">Support iRaceDeck</button><ird-usage-ask></ird-usage-ask>`,
       pane(
         "getting-started",
-        `The same page iracedeck.com carries, built in so it works offline.${part("Welcome to iRaceDeck", "hello")}` +
+        `<h2>Getting Started</h2>The same page iracedeck.com carries, built in so it works offline.${part("Welcome to iRaceDeck", "hello")}` +
           part("How often you hear from us", "notes") +
           part("Help shape iRaceDeck", "share") +
           `\n<li><a href="https://discord.gg/x">Discord</a></li>\n`,
@@ -48,6 +48,12 @@ describe("Stewdio Deck's settings window", () => {
     expect(made).toContain("Welcome to Stewdio Deck");
     expect(made).toContain("Stewdio Deck keys");
     expect(made).toContain(">About</button>");
+  });
+
+  it("starts the first tab with its logo", () => {
+    expect(made).toMatch(
+      /id="pane-getting-started" hidden><img src="iracedeck-logo\.png" alt="Stewdio Deck"[^>]*>\s*<h2>/,
+    );
   });
 
   it("doesn't offer what this build doesn't do", () => {
