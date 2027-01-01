@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { colorPage, colorPicture, colorPlugin } from "../stewdio-deck/colors.mjs";
+import { openFuel } from "../stewdio-deck/make-plugin.mjs";
 import { settingsWindow } from "../stewdio-deck/settings-window.mjs";
 
 const pane = (id, body) => `<section class="sw-pane" id="pane-${id}" hidden>${body}</section>`;
@@ -102,5 +103,13 @@ describe("Stewdio Deck's colors", () => {
     expect(colorPage(`<button class="ird-override-preset" data-bg="#3a2a2a" data-text="#ffffff">`)).toBe(
       `<button class="ird-override-preset" data-bg="#333333" data-text="#FFFCF1">`,
     );
+  });
+});
+
+describe("the ready-made layouts", () => {
+  it("open the Fuel box by the setting that a key's settings show", () => {
+    const made = openFuel(`{"mode":"add-fuel","showBlackBox":true,"other":{"showBlackBox": false}}`);
+
+    expect(JSON.parse(made)).toEqual({ mode: "add-fuel", openBlackBox: "fuel", other: { showBlackBox: false } });
   });
 });

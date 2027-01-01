@@ -59,6 +59,9 @@ export function cutCalls(bundle) {
   return bundle;
 }
 
+/** iRaceDeck's "Show black box" on its fuel keys, as the setting that replaced it. */
+export const openFuel = (profile) => profile.replace(/"showBlackBox":(\s*)true\b/g, '"openBlackBox":$1"fuel"');
+
 async function rebrandProfile(file) {
   const reader = new ZipReader(new BlobReader(new Blob([readFileSync(file)])));
   const writer = new ZipWriter(new BlobWriter());
@@ -68,7 +71,7 @@ async function rebrandProfile(file) {
       await writer.add(entry.filename, undefined, { directory: true });
     } else if (entry.filename.endsWith(".json")) {
       const text = await (await entry.getData(new BlobWriter())).text();
-      await writer.add(entry.filename, new TextReader(rebrand(text)));
+      await writer.add(entry.filename, new TextReader(openFuel(rebrand(text))));
     } else {
       await writer.add(entry.filename, new BlobReader(await entry.getData(new BlobWriter())));
     }
