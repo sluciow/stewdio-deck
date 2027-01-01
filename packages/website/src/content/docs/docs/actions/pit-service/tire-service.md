@@ -15,11 +15,11 @@ Select the mode from the **Mode** dropdown in the Property Inspector.
 
 ### Change All Tires
 
-Request new tires on all four corners. Uses iRacing's `#t` pit chat macro.
+Request new tires on all four corners.
 
 #### Details
 
-- **Method:** Chat command
+- **Method:** iRacing API
 - **Dial:** No rotation support
 - **Default binding:** No keyboard binding
 - **Telemetry-aware icon:** No
@@ -53,7 +53,7 @@ Toggle tire changes per wheel. You choose which tires (LF, RF, LR, RR) the butto
 
 #### Details
 
-- **Method:** Chat command
+- **Method:** iRacing API
 - **Dial:** No rotation support
 - **Default binding:** No keyboard binding
 - **Telemetry-aware icon:** Yes — tire colors reflect the current iRacing pit service state
@@ -76,8 +76,6 @@ Common configurations:
 - **All four** — toggle all tires on/off
 - **Left side** (LF + LR) — toggle left side only
 - **Right side** (RF + RR) — toggle right side only
-
-When all four, left-only, or right-only tires are selected, the action uses iRacing's shorthand macros (`#!t`, `#!l`, `#!r`).
 
 Not every car's pit crew can change the tires you pick one at a time. Cars fall into three groups:
 

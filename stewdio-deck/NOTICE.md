@@ -8,6 +8,7 @@ What is different:
 
 - Every button has an **Open black box** choice. It reads the screen with [Black box reader](https://github.com/sluciow/black-box-reader) (MIT) to see which box is open, and only presses a key when it has to.
 - **Black Box Selector** has **Keep open** in Direct mode.
+- **Tire Service** asks for tires with iRacing's pit commands instead of typing in chat, so it is quicker and leaves the Windows clipboard alone.
 - **Show black box** on Fuel Service and Setup Chassis is gone, because Open black box replaces it.
 - Its windows and keys are orange, cream and dark gray.
 - It has its own plugin ID, name, pictures and settings folder, so it runs beside iRaceDeck.

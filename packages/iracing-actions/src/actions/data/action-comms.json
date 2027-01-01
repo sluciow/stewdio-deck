@@ -58,7 +58,7 @@
       "modeSetting": "mode"
     },
     "change-all-tires": {
-      "method": "chat"
+      "method": "api"
     },
     "clear-tires": {
       "method": "api"
@@ -67,7 +67,7 @@
       "method": "api"
     },
     "toggle-tires": {
-      "method": "chat"
+      "method": "api"
     }
   },
   "black-box-selector": {

@@ -531,6 +531,9 @@ export function doCurrentTiresMatch(
  * Builds a pit macro string to toggle the configured tires.
  * Uses shorthand macros (#!t, #!l, #!r) when tires match a recognized group pattern.
  * Returns null if no tires are configured.
+ *
+ * Stewdio Deck sends pit commands instead ({@link planTireToggle}); this stays
+ * so that iRaceDeck's updates keep merging.
  */
 export function buildTireToggleMacro(settings: TireServiceSettings): string | null {
   if (areAllTiresOn(settings)) return "#!t";
@@ -542,6 +545,49 @@ export function buildTireToggleMacro(settings: TireServiceSettings): string | nu
   const parts = settings.tires.map((t) => `!${t}`);
 
   return parts.length > 0 ? `#${parts.join(" ")}` : null;
+}
+
+/**
+ * @internal Exported for testing
+ *
+ * What a Toggle Tires press sends as pit commands (Stewdio Deck), which need no
+ * chat and no clipboard. A pit command can only switch a tire on, and only all
+ * four off together, so switching one off means clearing and asking again for
+ * those that stay.
+ *
+ * - `select`: exactly the configured tires, or none when they are already it.
+ * - `toggle`: each configured tire flipped, the others left as they are.
+ */
+export function planTireToggle(
+  settings: Pick<TireServiceSettings, "tires">,
+  tireState: Record<TireCorner, boolean>,
+  toggleMode: "select" | "toggle",
+): { clear: boolean; request: TireCorner[] } {
+  const configured = ALL_TIRES.filter((tire) => settings.tires.includes(tire));
+
+  if (toggleMode === "select") {
+    return { clear: true, request: doCurrentTiresMatch(settings, tireState) ? [] : configured };
+  }
+
+  if (!configured.some((tire) => tireState[tire])) return { clear: false, request: configured };
+
+  return { clear: true, request: ALL_TIRES.filter((tire) => tireState[tire] !== configured.includes(tire)) };
+}
+
+/** Ask the pit crew for one tire, at the pressure already set for it. */
+function requestTire(tire: TireCorner): boolean {
+  const { pit } = getCommands();
+
+  switch (tire) {
+    case "lf":
+      return pit.leftFront();
+    case "rf":
+      return pit.rightFront();
+    case "lr":
+      return pit.leftRear();
+    case "rr":
+      return pit.rightRear();
+  }
 }
 
 /**
@@ -722,7 +768,7 @@ export function generateTireServiceSvg(
  * Toggle mode: dynamic icon shows car with tire colors based on current iRacing state.
  * Green = will be changed, Red = configured but not active, Black = not configured.
  * The configured set is expanded to the car's tire-change granularity (a side, or
- * all four) before the macro is sent and the icon is drawn (#954).
+ * all four) before the tires are requested and the icon is drawn (#954).
  */
 export const TIRE_SERVICE_UUID = "com.iracedeck.sd.core.tire-service" as const;
 
@@ -890,8 +936,8 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
 
     switch (settings.mode) {
       case "change-all-tires": {
-        this.logger.debug("Sending change all tires macro");
-        const success = await getCommands().chat.sendMessage("#t");
+        this.logger.debug("Requesting all four tires");
+        const success = getCommands().pit.allTires();
 
         if (success) {
           this.logger.info("Change all tires sent");
@@ -935,13 +981,12 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
       default: {
         const telemetry = this.sdkController.getCurrentTelemetry();
         const granularity = getTireChangeGranularity(telemetry);
-        // The request expanded to what the car can change (#954); the macro AND
-        // the select-mode match check both use it, so a coarse car's key doesn't
+        // The request expanded to what the car can change (#954); the tires sent
+        // AND the select-mode match check both use it, so a coarse car's key doesn't
         // clear and re-send on every press.
         const effective = { ...settings, tires: coerceTireRequest(settings.tires, granularity) };
-        const macro = buildTireToggleMacro(effective);
 
-        if (!macro) {
+        if (effective.tires.length === 0) {
           this.logger.warn("No tires configured");
 
           return;
@@ -956,23 +1001,18 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
 
         const toggleMode = resolveToggleMode(settings);
 
-        if (toggleMode === "select") {
-          const tireState = getTireState(telemetry);
+        const tireState = getTireState(telemetry);
+        const { clear, request } = planTireToggle(effective, tireState, toggleMode);
 
-          if (!doCurrentTiresMatch(effective, tireState)) {
-            this.logger.debug("Current tires don't match configured — clearing first");
-            const cleared = getCommands().pit.clearTires();
+        this.logger.debug(`Tires: clear=${clear}, request=[${request.join(",")}] (toggleMode=${toggleMode})`);
 
-            if (!cleared) {
-              this.logger.warn("Failed to clear tire selection before applying configured set");
+        if (clear && !getCommands().pit.clearTires()) {
+          this.logger.warn("Failed to clear tire selection before applying configured set");
 
-              return;
-            }
-          }
+          return;
         }
 
-        this.logger.debug(`Sending pit macro: ${macro} (toggleMode=${toggleMode})`);
-        const success = await getCommands().chat.sendMessage(macro);
+        const success = request.map(requestTire).every(Boolean);
 
         if (success) {
           this.logger.info("Tire toggle sent");

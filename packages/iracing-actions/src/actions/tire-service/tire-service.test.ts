@@ -20,6 +20,7 @@ import {
   getDriverTires,
   isTireSelected,
   migrateTireSettings,
+  planTireToggle,
   resolveToggleMode,
   tireDefaultsSeed,
   TireService,
@@ -31,6 +32,7 @@ const {
   mockSendMessage,
   mockPitTireCompound,
   mockPitClearTires,
+  mockPitTire,
   mockGetCommands,
   mockGetConnectionStatus,
   mockGetCurrentTelemetry,
@@ -40,6 +42,8 @@ const {
   mockSendMessage: vi.fn(async () => true),
   mockPitTireCompound: vi.fn(() => true),
   mockPitClearTires: vi.fn(() => true),
+  /** Called with the corner each pit command asks for. */
+  mockPitTire: vi.fn((_tire: string) => true),
   mockGetCommands: vi.fn(() => ({
     chat: {
       sendMessage: mockSendMessage,
@@ -47,6 +51,11 @@ const {
     pit: {
       tireCompound: mockPitTireCompound,
       clearTires: mockPitClearTires,
+      leftFront: () => mockPitTire("lf"),
+      rightFront: () => mockPitTire("rf"),
+      leftRear: () => mockPitTire("lr"),
+      rightRear: () => mockPitTire("rr"),
+      allTires: () => ["lf", "rf", "lr", "rr"].map((tire) => mockPitTire(tire)).every(Boolean),
     },
   })),
   mockGetConnectionStatus: vi.fn(() => true),
@@ -203,7 +212,13 @@ function fakeEvent(actionId: string, settings: Record<string, unknown> = {}) {
   };
 }
 
+/** The corners asked for by pit command, in the order they were sent. */
+const requestedTires = () => mockPitTire.mock.calls.map(([tire]) => tire);
+
 describe("TireService", () => {
+  // Chat is slow and overwrites the Windows clipboard.
+  afterEach(() => expect(mockSendMessage).not.toHaveBeenCalled());
+
   beforeEach(() => {
     vi.clearAllMocks();
     mockGetConnectionStatus.mockReturnValue(true);
@@ -507,6 +522,27 @@ describe("TireService", () => {
           );
         }
       }
+    });
+  });
+
+  describe("planTireToggle", () => {
+    const on = (...tires: string[]) => ({
+      lf: tires.includes("lf"),
+      rf: tires.includes("rf"),
+      lr: tires.includes("lr"),
+      rr: tires.includes("rr"),
+    });
+
+    it.each([
+      ["select", ["lf"], on(), true, ["lf"]],
+      ["select", ["rr", "rf"], on("lf", "rf", "lr", "rr"), true, ["rf", "rr"]],
+      ["select", ["lf", "rf"], on("lf", "rf"), true, []],
+      ["toggle", ["rf", "rr"], on("lf"), false, ["rf", "rr"]],
+      ["toggle", ["lf"], on("lf", "rr"), true, ["rr"]],
+      ["toggle", ["lf", "rf"], on("lf", "lr"), true, ["rf", "lr"]],
+      ["toggle", ["lf", "rf", "lr", "rr"], on("lf", "rf", "lr", "rr"), true, []],
+    ] as const)("%s %o with %o on", (toggleMode, tires, state, clear, request) => {
+      expect(planTireToggle({ tires: [...tires] }, state, toggleMode)).toEqual({ clear, request });
     });
   });
 
@@ -964,11 +1000,10 @@ describe("TireService", () => {
     });
 
     describe("change-all-tires mode", () => {
-      it("should send #t macro", async () => {
+      it("should request all four tires", async () => {
         await action.onKeyDown(fakeEvent("a1", { mode: "change-all-tires" }) as any);
 
-        expect(mockSendMessage).toHaveBeenCalledOnce();
-        expect(mockSendMessage).toHaveBeenCalledWith("#t");
+        expect(requestedTires()).toEqual(["lf", "rf", "lr", "rr"]);
       });
     });
 
@@ -982,18 +1017,18 @@ describe("TireService", () => {
           );
 
           expect(mockPitClearTires).toHaveBeenCalledOnce();
-          expect(mockSendMessage).toHaveBeenCalledWith("#!r");
+          expect(requestedTires()).toEqual(["rf", "rr"]);
         });
 
-        it("should not clear when current tires match configured (toggles off)", async () => {
+        it("should only clear when current tires match configured (toggles off)", async () => {
           mockGetCurrentTelemetry.mockReturnValue({ PitSvFlags: 0x000a, PlayerTireCompound: 0, PitSvTireCompound: 0 });
 
           await action.onKeyDown(
             fakeEvent("a1", { mode: "toggle-tires", toggleMode: "select", tires: ["rf", "rr"] }) as any,
           );
 
-          expect(mockPitClearTires).not.toHaveBeenCalled();
-          expect(mockSendMessage).toHaveBeenCalledWith("#!r");
+          expect(mockPitClearTires).toHaveBeenCalledOnce();
+          expect(requestedTires()).toEqual([]);
         });
 
         it("should clear first when all configured but only some tires on", async () => {
@@ -1008,10 +1043,10 @@ describe("TireService", () => {
           );
 
           expect(mockPitClearTires).toHaveBeenCalledOnce();
-          expect(mockSendMessage).toHaveBeenCalledWith("#!t");
+          expect(requestedTires()).toEqual(["lf", "rf", "lr", "rr"]);
         });
 
-        it("should not clear when all configured and all tires on (toggles off)", async () => {
+        it("should only clear when all configured and all tires on (toggles off)", async () => {
           mockGetCurrentTelemetry.mockReturnValue({ PitSvFlags: 0x000f, PlayerTireCompound: 0, PitSvTireCompound: 0 });
 
           await action.onKeyDown(
@@ -1022,21 +1057,21 @@ describe("TireService", () => {
             }) as any,
           );
 
-          expect(mockPitClearTires).not.toHaveBeenCalled();
-          expect(mockSendMessage).toHaveBeenCalledWith("#!t");
+          expect(mockPitClearTires).toHaveBeenCalledOnce();
+          expect(requestedTires()).toEqual([]);
         });
       });
 
       describe("toggle mode (legacy)", () => {
-        it("should never clear tires regardless of state", async () => {
+        it("should switch the configured tires off and keep the others", async () => {
           mockGetCurrentTelemetry.mockReturnValue({ PitSvFlags: 0x000f, PlayerTireCompound: 0, PitSvTireCompound: 0 });
 
           await action.onKeyDown(
             fakeEvent("a1", { mode: "toggle-tires", toggleMode: "toggle", tires: ["rf", "rr"] }) as any,
           );
 
-          expect(mockPitClearTires).not.toHaveBeenCalled();
-          expect(mockSendMessage).toHaveBeenCalledWith("#!r");
+          expect(mockPitClearTires).toHaveBeenCalledOnce();
+          expect(requestedTires()).toEqual(["lf", "lr"]);
         });
 
         it("should default to toggle mode for pre-existing instances", async () => {
@@ -1045,8 +1080,8 @@ describe("TireService", () => {
 
           await action.onKeyDown(fakeEvent("a1", { mode: "toggle-tires", tires: ["rf", "rr"] }) as any);
 
-          expect(mockPitClearTires).not.toHaveBeenCalled();
-          expect(mockSendMessage).toHaveBeenCalledWith("#!r");
+          expect(mockPitClearTires).toHaveBeenCalledOnce();
+          expect(requestedTires()).toEqual(["lf", "lr"]);
         });
       });
 
@@ -1060,20 +1095,19 @@ describe("TireService", () => {
           await action.onKeyDown(fakeEvent("a1", { mode: "toggle-tires", toggleMode: "select", tires: ["lf"] }) as any);
 
           expect(mockPitClearTires).toHaveBeenCalledOnce();
-          expect(mockSendMessage).toHaveBeenCalledOnce();
-          expect(mockSendMessage).toHaveBeenCalledWith("#!t");
+          expect(requestedTires()).toEqual(["lf", "rf", "lr", "rr"]);
           expect(action["logger"].info).toHaveBeenCalledWith(EXPANDED_LOG);
         });
 
-        it("does not clear on an all-four car when all four are already checked", async () => {
-          // Comparing the raw ["lf"] against four checked tires would clear on every press.
+        it("only clears on an all-four car when all four are already checked", async () => {
+          // Comparing the raw ["lf"] against four checked tires would ask for all four again on every press.
           mockGetTireChangeGranularity.mockReturnValue("all");
           mockGetCurrentTelemetry.mockReturnValue({ PitSvFlags: 0x000f, PlayerTireCompound: 0, PitSvTireCompound: 0 });
 
           await action.onKeyDown(fakeEvent("a1", { mode: "toggle-tires", toggleMode: "select", tires: ["lf"] }) as any);
 
-          expect(mockPitClearTires).not.toHaveBeenCalled();
-          expect(mockSendMessage).toHaveBeenCalledWith("#!t");
+          expect(mockPitClearTires).toHaveBeenCalledOnce();
+          expect(requestedTires()).toEqual([]);
         });
 
         it("sends the side on a per-side car", async () => {
@@ -1083,7 +1117,7 @@ describe("TireService", () => {
           await action.onKeyDown(fakeEvent("a1", { mode: "toggle-tires", toggleMode: "select", tires: ["rr"] }) as any);
 
           expect(mockPitClearTires).toHaveBeenCalledOnce();
-          expect(mockSendMessage).toHaveBeenCalledWith("#!r");
+          expect(requestedTires()).toEqual(["rf", "rr"]);
         });
 
         it("sends the side in legacy toggle mode without clearing", async () => {
@@ -1093,7 +1127,7 @@ describe("TireService", () => {
           await action.onKeyDown(fakeEvent("a1", { mode: "toggle-tires", toggleMode: "toggle", tires: ["lf"] }) as any);
 
           expect(mockPitClearTires).not.toHaveBeenCalled();
-          expect(mockSendMessage).toHaveBeenCalledWith("#!l");
+          expect(requestedTires()).toEqual(["lf", "lr"]);
         });
 
         it("sends the single corner on a per-corner car and logs no expansion", async () => {
@@ -1102,7 +1136,7 @@ describe("TireService", () => {
 
           await action.onKeyDown(fakeEvent("a1", { mode: "toggle-tires", toggleMode: "select", tires: ["lf"] }) as any);
 
-          expect(mockSendMessage).toHaveBeenCalledWith("#!lf");
+          expect(requestedTires()).toEqual(["lf"]);
           expect(action["logger"].info).not.toHaveBeenCalledWith(EXPANDED_LOG);
         });
 
@@ -1112,7 +1146,7 @@ describe("TireService", () => {
 
           await action.onKeyDown(fakeEvent("a1", { mode: "toggle-tires", toggleMode: "select", tires: ["lf"] }) as any);
 
-          expect(mockSendMessage).toHaveBeenCalledWith("#!lf");
+          expect(requestedTires()).toEqual(["lf"]);
           expect(action["logger"].info).not.toHaveBeenCalledWith(EXPANDED_LOG);
         });
 
@@ -1123,7 +1157,7 @@ describe("TireService", () => {
 
           expect(action["logger"].warn).toHaveBeenCalledWith("No tires configured");
           expect(mockPitClearTires).not.toHaveBeenCalled();
-          expect(mockSendMessage).not.toHaveBeenCalled();
+          expect(requestedTires()).toEqual([]);
         });
 
         it("reads the granularity from the telemetry snapshot", async () => {
@@ -1137,18 +1171,17 @@ describe("TireService", () => {
         });
       });
 
-      it("should not clear or send message when no tires configured", async () => {
+      it("should not clear or request anything when no tires configured", async () => {
         await action.onKeyDown(fakeEvent("a1", { mode: "toggle-tires", tires: [] }) as any);
 
         expect(mockPitClearTires).not.toHaveBeenCalled();
-        expect(mockSendMessage).not.toHaveBeenCalled();
+        expect(requestedTires()).toEqual([]);
       });
 
       it("should default to change-all-tires when settings are empty", async () => {
         await action.onKeyDown(fakeEvent("a1", {}) as any);
 
-        expect(mockSendMessage).toHaveBeenCalledOnce();
-        expect(mockSendMessage).toHaveBeenCalledWith("#t");
+        expect(requestedTires()).toEqual(["lf", "rf", "lr", "rr"]);
       });
     });
 
@@ -1168,7 +1201,7 @@ describe("TireService", () => {
 
         expect(mockPitTireCompound).toHaveBeenCalledOnce();
         expect(mockPitTireCompound).toHaveBeenCalledWith(1);
-        expect(mockSendMessage).not.toHaveBeenCalled();
+        expect(requestedTires()).toEqual([]);
       });
 
       it("should wrap from 1 to 0 with 2 compounds", async () => {
@@ -1241,7 +1274,7 @@ describe("TireService", () => {
         await action.onKeyDown(fakeEvent("a1", { mode: "clear-tires" }) as any);
 
         expect(mockPitClearTires).toHaveBeenCalledOnce();
-        expect(mockSendMessage).not.toHaveBeenCalled();
+        expect(requestedTires()).toEqual([]);
       });
     });
 
@@ -1250,7 +1283,7 @@ describe("TireService", () => {
 
       await action.onKeyDown(fakeEvent("a1", { mode: "change-all-tires" }) as any);
 
-      expect(mockSendMessage).not.toHaveBeenCalled();
+      expect(requestedTires()).toEqual([]);
       expect(mockPitTireCompound).not.toHaveBeenCalled();
       expect(mockPitClearTires).not.toHaveBeenCalled();
     });
@@ -1260,7 +1293,7 @@ describe("TireService", () => {
 
       await action.onKeyDown(fakeEvent("a1", { mode: "toggle-tires", tires: ["lf", "rf", "lr", "rr"] }) as any);
 
-      expect(mockSendMessage).not.toHaveBeenCalled();
+      expect(requestedTires()).toEqual([]);
       expect(mockPitTireCompound).not.toHaveBeenCalled();
       expect(mockPitClearTires).not.toHaveBeenCalled();
     });
@@ -1273,11 +1306,10 @@ describe("TireService", () => {
       action = new TireService();
     });
 
-    it("should send #t macro on dial down for change-all-tires", async () => {
+    it("should request all four tires on dial down for change-all-tires", async () => {
       await action.onDialDown(fakeEvent("a1", { mode: "change-all-tires" }) as any);
 
-      expect(mockSendMessage).toHaveBeenCalledOnce();
-      expect(mockSendMessage).toHaveBeenCalledWith("#t");
+      expect(requestedTires()).toEqual(["lf", "rf", "lr", "rr"]);
     });
 
     it("should clear first on dial down in select mode when tires don't match", async () => {
@@ -1288,31 +1320,29 @@ describe("TireService", () => {
       );
 
       expect(mockPitClearTires).toHaveBeenCalledOnce();
-      expect(mockSendMessage).toHaveBeenCalledOnce();
-      expect(mockSendMessage).toHaveBeenCalledWith("#!t");
+      expect(requestedTires()).toEqual(["lf", "rf", "lr", "rr"]);
     });
 
-    it("should not clear on dial down in select mode when tires match", async () => {
+    it("should only clear on dial down in select mode when tires match", async () => {
       mockGetCurrentTelemetry.mockReturnValue({ PitSvFlags: 0x000f, PlayerTireCompound: 0, PitSvTireCompound: 0 });
 
       await action.onDialDown(
         fakeEvent("a1", { mode: "toggle-tires", toggleMode: "select", tires: ["lf", "rf", "lr", "rr"] }) as any,
       );
 
-      expect(mockPitClearTires).not.toHaveBeenCalled();
-      expect(mockSendMessage).toHaveBeenCalledOnce();
-      expect(mockSendMessage).toHaveBeenCalledWith("#!t");
+      expect(mockPitClearTires).toHaveBeenCalledOnce();
+      expect(requestedTires()).toEqual([]);
     });
 
-    it("should never clear on dial down in toggle mode", async () => {
+    it("should switch the configured tires off on dial down in toggle mode", async () => {
       mockGetCurrentTelemetry.mockReturnValue({ PitSvFlags: 0x000f, PlayerTireCompound: 0, PitSvTireCompound: 0 });
 
       await action.onDialDown(
         fakeEvent("a1", { mode: "toggle-tires", toggleMode: "toggle", tires: ["rf", "rr"] }) as any,
       );
 
-      expect(mockPitClearTires).not.toHaveBeenCalled();
-      expect(mockSendMessage).toHaveBeenCalledWith("#!r");
+      expect(mockPitClearTires).toHaveBeenCalledOnce();
+      expect(requestedTires()).toEqual(["lf", "lr"]);
     });
 
     it("should cycle compound on dial down for change-compound", async () => {
