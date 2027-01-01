@@ -139,10 +139,10 @@ export const COMMS_CATALOG: Record<string, ActionCommEntry> = {
   }),
 
   "tire-service": entry("mode", {
-    "change-all-tires": chat,
+    "change-all-tires": api,
     "clear-tires": api,
     "change-compound": api,
-    "toggle-tires": chat,
+    "toggle-tires": api,
   }),
 
   "black-box-selector": entry("mode", {

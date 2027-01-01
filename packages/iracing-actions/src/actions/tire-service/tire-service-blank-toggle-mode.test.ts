@@ -15,8 +15,8 @@ import { ContextSettingsActionBase } from "../../shared/context-settings-action.
 import { OrderedActionHost } from "../../shared/ordered-action-host.test-support.js";
 import { migrateTireSettings, TireService } from "./tire-service.js";
 
-const { mockSendMessage, mockPitClearTires } = vi.hoisted(() => ({
-  mockSendMessage: vi.fn(async (_macro: string) => true),
+const { mockPitTire, mockPitClearTires } = vi.hoisted(() => ({
+  mockPitTire: vi.fn((_tire: string) => true),
   mockPitClearTires: vi.fn(() => true),
 }));
 
@@ -49,15 +49,19 @@ vi.mock("@iracedeck/deck-core", async (importOriginal) => ({
 vi.mock("@iracedeck/deck-iracing", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/deck-iracing")>()),
   getCommands: vi.fn(() => ({
-    chat: { sendMessage: mockSendMessage },
-    pit: { tireCompound: vi.fn(() => true), clearTires: mockPitClearTires },
+    pit: {
+      tireCompound: vi.fn(() => true),
+      clearTires: mockPitClearTires,
+      leftFront: () => mockPitTire("lf"),
+      allTires: () => mockPitTire("all"),
+    },
   })),
   getSDK: vi.fn(() => ({ sdk: { getSessionInfo: () => null } })),
 }));
 
 vi.mock("@iracedeck/iracing-sdk", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/iracing-sdk")>()),
-  // A car that changes each corner on its own, so the macro is the configured tire's.
+  // A car that changes each corner on its own, so the request is the configured tire's.
   getTireChangeGranularity: vi.fn(() => null),
 }));
 
@@ -65,12 +69,6 @@ vi.mock("@iracedeck/settings", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@iracedeck/settings")>()),
   getGlobalColors: () => ({}),
 }));
-
-/** The change-all-tires macro, which a blank toggleMode used to make a Toggle Tires press send. */
-const CHANGE_ALL_MACRO = "#t";
-
-/** The toggle macro for the left-front tire alone. */
-const LEFT_FRONT_MACRO = "#!lf";
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -99,7 +97,7 @@ describe.each([
       ["settle at once", false],
       ["settle only when released", true],
     ] as const)("over a host whose sends %s", (_hostCase, holdSends) => {
-      it("sends the configured tire's toggle macro on a press after its appearance, not the change-all macro", async () => {
+      it("asks for the configured tire on a press after its appearance, not for all four", async () => {
         ContextSettingsActionBase.stampVersion = STAMP;
         const action = new TireService();
         const host = new OrderedActionHost(action, { holdSends });
@@ -113,8 +111,7 @@ describe.each([
         // The host delivers its stored settings with the press.
         await action.onKeyDown({ action: host.context, payload: { settings: host.stored ?? {} } } as never);
 
-        expect(mockSendMessage).toHaveBeenCalledExactlyOnceWith(LEFT_FRONT_MACRO);
-        expect(mockSendMessage).not.toHaveBeenCalledWith(CHANGE_ALL_MACRO);
+        expect(mockPitTire).toHaveBeenCalledExactlyOnceWith("lf");
         expect(action["logger"].warn).not.toHaveBeenCalled();
       });
     });
