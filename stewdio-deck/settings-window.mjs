@@ -40,7 +40,7 @@ const PRIVACY = `
 ${paragraphs(
   "It sends no usage data, and it doesn't check for new versions.",
   "<strong>Voice packs.</strong> When the plugin starts, and from time to time while it runs, it fetches the list of Race Engineer voices from iracedeck.com, and downloads the voices themselves from iRaceDeck's releases on GitHub. Those servers see your computer's IP address, as with any download.",
-  "<strong>Your screen.</strong> When you press a button that opens a black box, the plugin looks at the iRacing window to see which box is open. The picture stays on your computer.",
+  "<strong>Your screen.</strong> When you press a button that opens a black box, the plugin looks at the iRacing window to see which box is open. It keeps no picture, unless you turn on Save black box pictures under Diagnostics. Those pictures stay on your computer.",
   "Apart from that, and links you click yourself, it talks only to programs on your own computer or network: Stream Deck, iRacing, and SimHub if you have set it up.",
 )}
 `;
@@ -62,6 +62,23 @@ const UPDATES = `<section class="ird-sw-card">
     <div class="ird-supporting-text">
       Stewdio Deck doesn't look for new versions by itself. ${link(DOWNLOAD, "Get the newest one here")}.
       Below are iRaceDeck's own release notes, up to the version this one is built on.
+    </div>
+  </div>
+</section>`;
+
+/** The switch that black-box-reader.ts reads at each press. */
+const PICTURES = `<section class="ird-sw-card">
+  <h3 class="ird-sw-card-title">Black box</h3>
+  <div class="ird-sw-card-body">
+    <sdpi-item label="Pictures">
+      <sdpi-checkbox setting="saveBlackBoxPictures" label="Save black box pictures" global></sdpi-checkbox>
+    </sdpi-item>
+    <div class="ird-supporting-text">
+      For finding out why a wrong black box opened. While this is on, each look at the screen saves a small picture of the
+      place where the black box's title shows. Leave it off for normal use. Works right away.
+      The pictures stay on this PC, in the plugin's own folder:
+      %APPDATA%\\Elgato\\StreamDeck\\Plugins\\com.stewdio.deck.sdPlugin\\black-box-reader\\log.
+      Turning it off doesn't delete the ones already saved.
     </div>
   </div>
 </section>`;
@@ -102,6 +119,15 @@ const PANES = {
       "changelog link",
     );
   },
+  diagnostics: (pane) =>
+    rename(
+      change(
+        pane,
+        /(?=<section class="ird-sw-card">\s*<h3 class="ird-sw-card-title">Logging<\/h3>)/,
+        `${PICTURES}\n`,
+        "logging card",
+      ),
+    ),
   license: (pane) => {
     pane = change(
       pane,

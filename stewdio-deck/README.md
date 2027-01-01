@@ -13,6 +13,12 @@ It runs beside iRaceDeck and has its own settings, so key bindings and SimHub ro
 
 Every key has **Open black box** near the bottom of its settings. Pick a box: the key does its own work, then opens that box, and leaves it alone when it is already open. iRacing has to run in a borderless window with the box in view. When the screen can't be read, it presses another box first and then yours, as iRaceDeck does. When you press several keys quickly, only the last one's box opens.
 
+If a wrong box opens, turn on **Save black box pictures** in the plugin's settings, under **Diagnostics**, and try again. It saves a small picture of the box's title at each look, and the settings say where. It is off by default, and then no pictures are saved.
+
+## Black box reader
+
+The program that reads the open box off the screen is in [black-box-reader](black-box-reader). Change it there: every build tests it, builds it and packs it into the plugin. It has its own MIT license, so never copy iRaceDeck's code into it.
+
 ## Take over iRaceDeck's updates
 
 1. On the front page of this repository, press **Sync fork**, then **Update branch**. Never press **Discard commits**: it removes everything that makes this Stewdio Deck.
@@ -29,7 +35,10 @@ On Windows, with the tools iRaceDeck needs and Go:
 ```bash
 pnpm install
 pnpm exec turbo run build --filter=@iracedeck/iracing-plugin-stream-deck
-node stewdio-deck/make-plugin.mjs <path to BlackBoxReader.exe>
+cd stewdio-deck/black-box-reader
+go build -trimpath -ldflags "-s -w -H windowsgui" -o BlackBoxReader.exe .
+cd ../..
+node stewdio-deck/make-plugin.mjs stewdio-deck/black-box-reader/BlackBoxReader.exe
 ```
 
 The workflow in `.github/workflows/stewdio-deck.yml` has every step. `make-plugin.mjs` changes the name, ID, pictures, colors and settings folder in the built plugin, so the source stays close to iRaceDeck's.

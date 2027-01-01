@@ -2,7 +2,7 @@
  * Which black box iRacing is showing, read off the screen (Stewdio Deck).
  *
  * Telemetry never reports it, so this asks `BlackBoxReader.exe -stay`
- * (https://github.com/sluciow/black-box-reader, MIT), which finds the box's
+ * (stewdio-deck/black-box-reader, MIT), which finds the box's
  * yellow title in iRacing's window and answers with its name, or `None`. When it
  * can't tell, it answers `! ` and why, and the answer here is `null`.
  *
@@ -11,6 +11,7 @@
  */
 import { getSimConnection } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
+import { getGlobalSettings } from "@iracedeck/settings";
 import { type ChildProcess, spawn } from "node:child_process";
 import { existsSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -181,13 +182,18 @@ export async function waitForBlackBox(box: BlackBoxId): Promise<boolean | null> 
   return open === null ? null : open === box;
 }
 
+/** The "Save black box pictures" switch, which stewdio-deck/settings-window.mjs puts under Diagnostics. Off unless turned on. */
+function savesPictures(): boolean {
+  return String(getGlobalSettings().saveBlackBoxPictures) === "true";
+}
+
 async function askFor(question: string): Promise<OpenBlackBox> {
   if (!ask) return null;
 
   const started = Date.now();
 
   try {
-    const name = await ask(question);
+    const name = await ask(savesPictures() ? `${question} with pictures` : question);
 
     logger?.debug(`Asked "${question}", read "${name}" in ${Date.now() - started} ms`);
 

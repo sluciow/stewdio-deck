@@ -5,7 +5,8 @@ import { ReaderProcess, readOpenBlackBox, setBlackBoxReader, waitForBlackBox } f
 import { resetBlackBoxDispatchQueue, showBlackBox } from "./black-box.js";
 import { openBlackBoxOf, withOpenBlackBox } from "./open-black-box.js";
 
-const { bindings, connected } = vi.hoisted(() => ({
+const { bindings, connected, settings } = vi.hoisted(() => ({
+  settings: {} as Record<string, unknown>,
   bindings: {
     isConfigured: vi.fn((_key: string) => true),
     isKeyboardBound: vi.fn((_key: string) => true),
@@ -20,6 +21,8 @@ vi.mock("@iracedeck/deck-core", () => ({
   getSimConnection: () => ({ isConnected: connected }),
   isSimHubReachable: () => true,
 }));
+
+vi.mock("@iracedeck/settings", () => ({ getGlobalSettings: () => settings }));
 
 const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn() } as unknown as ILogger;
 
@@ -324,6 +327,26 @@ describe("waitForBlackBox", () => {
     expect(await waitForBlackBox("mirror")).toBe(true);
     expect(await waitForBlackBox("fuel")).toBe(false);
     expect(reader.mock.calls).toEqual([["until Quick Settings"], ["until Fuel"]]);
+  });
+});
+
+describe("Save black box pictures", () => {
+  afterEach(() => delete settings.saveBlackBoxPictures);
+
+  it.each([
+    [undefined, ""],
+    [false, ""],
+    ["false", ""],
+    [true, " with pictures"],
+    ["true", " with pictures"],
+  ])("set to %o asks for%s", async (value, suffix) => {
+    const reader = vi.fn(async () => "Fuel");
+    setBlackBoxReader(reader);
+    settings.saveBlackBoxPictures = value;
+
+    expect(await readOpenBlackBox()).toBe("fuel");
+    expect(await waitForBlackBox("fuel")).toBe(true);
+    expect(reader.mock.calls).toEqual([[`read${suffix}`], [`until Fuel${suffix}`]]);
   });
 });
 
