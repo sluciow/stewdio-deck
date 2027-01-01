@@ -54,7 +54,8 @@ From a script, `BlackBoxReader.exe -open Fuel` does the same (add `-key F4` for 
 
 A program that asks often can start `BlackBoxReader.exe -stay` once and keep it, which saves starting it for every look. Send
 it `read` on a line of its own and it answers with the open box. `until Fuel` answers as soon as Fuel shows, or after a
-second with what's open then. An answer that starts with `! ` is why it can't tell. It closes when that program does.
+second with what's open then. An answer that starts with `! ` is why it can't tell. It logs without pictures,
+unless the question ends in ` with pictures`, such as `read with pictures`. It closes when that program does.
 
 ## How it works
 
@@ -83,7 +84,8 @@ second with what's open then. An answer that starts with `! ` is why it can't te
   internet.
 - **It says another window is in front?** It can only see what you can see, so iRacing has to be showing where the box is.
 - **What does it save?** Your keys, where the box was, and a log with small pictures of the title strip, all in the folder
-  the program is in. Look through the pictures before you send them to anyone.
+  the program is in. Look through the pictures before you send them to anyone. From Stewdio Deck it
+  saves no pictures unless **Save black box pictures** is on in its settings, under Diagnostics.
 - **What if iRacing changes how the titles look?** The pictures in `titles/` need making again. Each is a grayscale cut of
   the title, white where it's yellowest.
 

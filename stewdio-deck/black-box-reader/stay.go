@@ -17,7 +17,10 @@ type watcher interface {
 	once() (string, error)
 	near() (name string, known bool) // a quick look at the box's usual place alone, if that's known
 	rest(time.Duration)
+	pictures(keep bool) // whether the log gets a picture with each look
 }
+
+const withPictures = " with pictures"
 
 const (
 	between = 15 * time.Millisecond // between two looks for a box that's opening
@@ -32,6 +35,8 @@ const (
 //	read        which box is open
 //	until Fuel  the same, but as soon as it's Fuel, or after a second
 //
+// A question that ends in " with pictures" also puts the title's picture in the log. Without that, only text is saved.
+//
 // An answer that starts with "! " is why it can't tell. gone is called as soon as the other program is.
 func stay(in io.Reader, out io.Writer, w watcher, gone func()) {
 	asked := make(chan string)
@@ -44,6 +49,8 @@ func stay(in io.Reader, out io.Writer, w watcher, gone func()) {
 		gone()
 	}()
 	for q := range asked {
+		q, keep := strings.CutSuffix(q, withPictures)
+		w.pictures(keep)
 		say, err := answer(q, w)
 		if err != nil {
 			say = "! " + strings.ReplaceAll(err.Error(), "\n", " ")

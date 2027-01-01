@@ -28,6 +28,7 @@ function page(change = (text) => text) {
         "updates",
         `<p>Release notes, and when iRaceDeck should show them.</p>${card("Updates", "ask")}Open the changelog in your browser<li>iRaceDeck now does more</li>`,
       ),
+      pane("diagnostics", card("Logging", "iRaceDeck log")),
       pane(
         "license",
         `The terms iRaceDeck is used under, and more.<div class="sw-license">iRaceDeck Non-Commercial License</div>`,
@@ -62,6 +63,12 @@ describe("Stewdio Deck's settings window", () => {
 
     expect(made).toContain("Stewdio Deck chat");
     expect(made).toContain("<script>run()</script>");
+  });
+
+  it("has a switch for saving black box pictures, and says where they go", () => {
+    expect(made.match(/<sdpi-checkbox setting="saveBlackBoxPictures"[^>]* global>/g)).toHaveLength(1);
+    expect(made).toContain("com.stewdio.deck.sdPlugin\\black-box-reader\\log");
+    expect(made).toContain("Stewdio Deck log");
   });
 
   it("keeps iRaceDeck's release notes and license, and says it isn't theirs", () => {

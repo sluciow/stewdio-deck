@@ -216,6 +216,7 @@ type app struct {
 	last   lastLook
 	button bool // it's one of the buttons, not the window
 	cam    camera
+	plain  bool        // log without pictures
 	later  chan func() // what can wait until it has answered, if anything can
 
 	mu sync.Mutex
@@ -370,6 +371,9 @@ func (a *app) near() (name string, known bool) {
 // write logs a look, once the answer is out if someone is waiting for it.
 func (a *app) write(what string, r reading, look float64, img *image.RGBA) error {
 	now := time.Now()
+	if a.plain {
+		img = nil
+	}
 	if a.later == nil {
 		return a.log.add(now, what, r, look, img)
 	}
@@ -379,6 +383,9 @@ func (a *app) write(what string, r reading, look float64, img *image.RGBA) error
 	}
 	return nil
 }
+
+// pictures sets whether looks are logged with a picture of the title.
+func (a *app) pictures(keep bool) { a.plain = !keep }
 
 // stay answers another program until that closes.
 func (a *app) stay() {
@@ -821,7 +828,7 @@ func main() {
 	const style, onTop = 0x10CA0000, 0x8 // a title bar with close and minimize, shown, and it stays in front of the game
 	r := rect{0, 0, int32(viewW * me.canvas.Scale), int32(viewH * me.canvas.Scale)}
 	adjustRect.Call(uintptr(unsafe.Pointer(&r)), style, 0, onTop)
-	h, _, err := createWindow.Call(onTop, uintptr(unsafe.Pointer(class.name)), uintptr(unsafe.Pointer(utf("Black box reader 0.10"))), style, 60, 60, uintptr(r.r-r.l), uintptr(r.b-r.t), 0, 0, 0, 0)
+	h, _, err := createWindow.Call(onTop, uintptr(unsafe.Pointer(class.name)), uintptr(unsafe.Pointer(utf("Black box reader 0.11"))), style, 60, 60, uintptr(r.r-r.l), uintptr(r.b-r.t), 0, 0, 0, 0)
 	if h == 0 {
 		messageBox.Call(0, uintptr(unsafe.Pointer(utf("The window couldn't open: "+err.Error()))), uintptr(unsafe.Pointer(class.name)), 0)
 		return

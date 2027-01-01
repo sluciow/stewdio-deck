@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -18,6 +19,7 @@ type slowGame struct {
 	slow    int // whole looks before it shows
 	nears   int
 	onces   int
+	kept    []bool // for each question, whether its pictures are kept
 }
 
 func (g *slowGame) once() (string, error) {
@@ -33,6 +35,7 @@ func (g *slowGame) near() (string, bool) {
 	return g.open, !g.unknown
 }
 func (g *slowGame) rest(d time.Duration) { time.Sleep(d) }
+func (g *slowGame) pictures(keep bool)   { g.kept = append(g.kept, keep) }
 
 func TestStay(t *testing.T) {
 	for _, c := range []struct {
@@ -64,5 +67,17 @@ func TestStay(t *testing.T) {
 				t.Error("didn't notice that the other program is gone")
 			}
 		})
+	}
+}
+
+func TestStayKeepsPicturesOnlyWhenAsked(t *testing.T) {
+	g := slowGame{open: "Fuel"}
+	var out strings.Builder
+	stay(strings.NewReader("read\nread with pictures\nuntil Fuel with pictures\nuntil Fuel\n"), &out, &g, func() {})
+	if want := []bool{false, true, true, false}; !slices.Equal(g.kept, want) {
+		t.Errorf("kept pictures for %v, not %v", g.kept, want)
+	}
+	if out.String() != "Fuel\nFuel\nFuel\nFuel\n" {
+		t.Errorf("said %q", out.String())
 	}
 }
