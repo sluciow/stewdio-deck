@@ -2,7 +2,7 @@
  * Which black box iRacing is showing, read off the screen (Stewdio Deck).
  *
  * Telemetry never reports it, so this asks `BlackBoxReader.exe -stay`
- * (https://github.com/sluciow/black-box-reader, MIT), which finds the box's
+ * (stewdio-deck/black-box-reader, MIT), which finds the box's
  * yellow title in iRacing's window and answers with its name, or `None`. When it
  * can't tell, it answers `! ` and why, and the answer here is `null`.
  *
