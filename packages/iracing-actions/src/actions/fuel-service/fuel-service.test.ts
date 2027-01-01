@@ -1586,6 +1586,18 @@ describe("FuelService", () => {
       expect(sent()).toEqual([11]);
     });
 
+    // Open black box relies on it (`shared/open-black-box.ts`).
+    it("sends the fuel before the press first waits", async () => {
+      bankWholeGallons(3);
+
+      const down = action.onKeyDown(fakeEvent("action-1", { mode: "add-fuel", amount: 1, unit: "l" }) as any);
+      expect(sent()).toEqual([12]);
+
+      await action.onKeyUp(fakeEvent("action-1") as any);
+      await vi.advanceTimersByTimeAsync(1_000);
+      await down;
+    });
+
     it("a 1 L Reduce on a gallon car moves one gallon", async () => {
       const telemetry = bankWholeGallons(3);
 

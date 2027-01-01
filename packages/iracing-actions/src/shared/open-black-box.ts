@@ -5,8 +5,9 @@
  * One wrapper around every registered handler, applied in `plugin-runtime`'s
  * `registerActions`, so no action implements it and one added later has it.
  * The key's own work always goes first and is never held up: the box opens once
- * the first press has gone out. That also keeps the box's key out of a chat
- * message the action is typing, and leaves hold and long-press timing alone.
+ * the action is done. That also keeps the box's key out of a chat message the
+ * action is typing, and leaves hold and long-press timing alone. Add and Reduce
+ * Fuel are the exception: see {@link SENT_AT_ONCE}.
  */
 import {
   getBindingDispatcher,
@@ -19,6 +20,13 @@ import {
 import type { ILogger } from "@iracedeck/logger";
 
 import { BLACK_BOX_GLOBAL_KEYS, type BlackBoxId, showBlackBox } from "./black-box.js";
+
+/**
+ * Modes that send their command the moment they are called, press no keys, and
+ * then only watch what iRacing makes of it, for up to 2.7 s on a full tank
+ * (`fuel-step.ts`). The box needn't wait for that.
+ */
+const SENT_AT_ONCE: ReadonlySet<unknown> = new Set(["add-fuel", "reduce-fuel"]);
 
 /** The box a key opens, or `null`. Never throws: the settings are as stored. */
 export function openBlackBoxOf(settings: unknown): BlackBoxId | null {
@@ -64,10 +72,19 @@ export function withOpenBlackBox<T>(handler: IDeckActionHandler<T>, logger: ILog
   const onKeyDown = async (ev: IDeckKeyDownEvent<T>): Promise<void> => {
     const box = openBlackBoxOf(ev.payload.settings);
 
-    try {
-      await handler.onKeyDown!(withoutShowBlackBox(ev));
-    } finally {
+    const openBox = (): void => {
       if (box && getSimConnection().isConnected()) void open(box, logger);
+    };
+    const atOnce = SENT_AT_ONCE.has((ev.payload.settings as Record<string, unknown> | null | undefined)?.mode);
+
+    try {
+      const work = handler.onKeyDown!(withoutShowBlackBox(ev));
+
+      if (atOnce) openBox();
+
+      await work;
+    } finally {
+      if (!atOnce) openBox();
     }
   };
 

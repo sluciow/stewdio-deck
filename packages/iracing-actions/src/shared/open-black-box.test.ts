@@ -103,6 +103,43 @@ describe("withOpenBlackBox", () => {
     answer("Fuel");
   });
 
+  it.each(["add-fuel", "reduce-fuel"])("opens the box while %s still watches the fuel", async (mode) => {
+    const state = game("None");
+    const order: string[] = [];
+    let finish = (): void => {};
+    const handler = {
+      onKeyDown: () => {
+        order.push("fuel sent");
+
+        return new Promise<void>((resolve) => (finish = resolve)).then(() => void order.push("fuel checked"));
+      },
+    };
+
+    const pressed = withOpenBlackBox(handler, logger).onKeyDown!(press({ mode, openBlackBox: "fuel" }));
+    await vi.waitFor(() => expect(state.open).toBe("Fuel"));
+    expect(order).toEqual(["fuel sent"]);
+
+    finish();
+    await pressed;
+    expect(order).toEqual(["fuel sent", "fuel checked"]);
+  });
+
+  it("keeps the box's key out of a chat message still being typed", async () => {
+    game("None");
+    let typed = (): void => {};
+    const onKeyDown = (): Promise<void> => new Promise((resolve) => (typed = resolve));
+
+    const pressed = withOpenBlackBox({ onKeyDown }, logger).onKeyDown!(
+      press({ mode: "send-message", openBlackBox: "radio" }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(bindings.tap).not.toHaveBeenCalled();
+
+    typed();
+    await pressed;
+    await vi.waitFor(() => expect(bindings.tap.mock.calls).toEqual([["blackBoxRadio"]]));
+  });
+
   it("falls back on another box first when it can't tell", async () => {
     setBlackBoxReader(async () => {
       throw new Error("a window is over it");
