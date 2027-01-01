@@ -254,7 +254,7 @@ export function showBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps): Prom
 }
 
 async function waitUntilShown(targetId: BlackBoxId, logger: ILogger): Promise<void> {
-  if (await waitForBlackBox(targetId)) return;
+  if ((await waitForBlackBox(targetId)) !== false) return;
 
   logger.warn(`Pressed the ${targetId} black box's key, but the box didn't show. Is it the same key as in iRacing?`);
 }
@@ -297,7 +297,7 @@ async function dispatchBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps, on
 
     if (!sent) {
       deps.logger.debug(`Black-box sequence skipped (${primeKey} -> ${targetKey})`);
-    }
+    } else onPressed();
 
     return sent;
   }
@@ -325,7 +325,7 @@ async function dispatchBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps, on
 
   if (!sent) {
     deps.logger.debug(`Black-box target ${targetKey} did not go out after priming with ${primeKey}`);
-  }
+  } else onPressed();
 
   return sent;
 }

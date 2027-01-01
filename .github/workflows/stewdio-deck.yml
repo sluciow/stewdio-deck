@@ -26,7 +26,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: sluciow/black-box-reader
-          ref: 857c2c264bdeda546d4ce3a71d3ecfd014549a3f
+          ref: fbe864e6f65473da291736d5ac24711cbdd4a0db
           path: .black-box-reader
 
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
@@ -94,13 +94,18 @@ jobs:
       - name: Build the plugin
         run: pnpm exec turbo run build --filter=@iracedeck/iracing-plugin-stream-deck
 
+      # A step of its own: PowerShell only reports a step's last command.
+      - name: Test Black box reader
+        working-directory: .black-box-reader
+        env:
+          CGO_ENABLED: '0'
+        run: go test ./...
+
       - name: Build Black box reader
         working-directory: .black-box-reader
         env:
           CGO_ENABLED: '0'
-        run: |
-          go test ./...
-          go build -trimpath -ldflags="-s -w -H=windowsgui" -o BlackBoxReader.exe .
+        run: go build -trimpath -ldflags="-s -w -H=windowsgui" -o BlackBoxReader.exe .
 
       # The plugin's .sdignore keeps the development files it copies out of the
       # package.

@@ -13,6 +13,7 @@ import {
   getSimConnection,
   type IDeckActionHandler,
   type IDeckKeyDownEvent,
+  type IDeckKeyUpEvent,
   isSimHubReachable,
 } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
@@ -24,6 +25,19 @@ export function openBlackBoxOf(settings: unknown): BlackBoxId | null {
   const box = (settings as Record<string, unknown> | null | undefined)?.openBlackBox;
 
   return typeof box === "string" && Object.hasOwn(BLACK_BOX_GLOBAL_KEYS, box) ? (box as BlackBoxId) : null;
+}
+
+/**
+ * iRaceDeck's own "Show black box" is off here, since Open black box replaced it
+ * in the settings: a key that still has it stored would open a box nobody can
+ * turn off. Dropped on the way in, so iRaceDeck's actions stay as they are.
+ */
+function withoutShowBlackBox<E extends { payload: { settings: unknown } }>(ev: E): E {
+  const settings = ev.payload.settings as Record<string, unknown> | null | undefined;
+
+  if (settings?.showBlackBox === undefined) return ev;
+
+  return { ...ev, payload: { ...ev.payload, settings: { ...settings, showBlackBox: false } } };
 }
 
 async function open(box: BlackBoxId, logger: ILogger): Promise<void> {
@@ -51,7 +65,7 @@ export function withOpenBlackBox<T>(handler: IDeckActionHandler<T>, logger: ILog
     const box = openBlackBoxOf(ev.payload.settings);
 
     try {
-      await handler.onKeyDown!(ev);
+      await handler.onKeyDown!(withoutShowBlackBox(ev));
     } finally {
       if (box && getSimConnection().isConnected()) void open(box, logger);
     }
@@ -61,6 +75,10 @@ export function withOpenBlackBox<T>(handler: IDeckActionHandler<T>, logger: ILog
   return new Proxy(handler, {
     get(target, member) {
       if (member === "onKeyDown") return onKeyDown;
+
+      if (member === "onKeyUp" && target.onKeyUp) {
+        return (ev: IDeckKeyUpEvent<T>) => target.onKeyUp!(withoutShowBlackBox(ev));
+      }
 
       const value: unknown = Reflect.get(target, member, target);
 

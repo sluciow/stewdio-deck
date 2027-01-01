@@ -172,11 +172,13 @@ export function readOpenBlackBox(): Promise<OpenBlackBox> {
   return askFor("read");
 }
 
-/** Look until the box shows, for about a second. Resolves whether it did, and never rejects. */
-export async function waitForBlackBox(box: BlackBoxId): Promise<boolean> {
+/** Look until the box shows, for about a second. Resolves whether it did, `null` when it can't tell, and never rejects. */
+export async function waitForBlackBox(box: BlackBoxId): Promise<boolean | null> {
   const name = Object.keys(READER_NAMES).find((key) => READER_NAMES[key] === box);
 
-  return (await askFor(`until ${name}`)) === box;
+  const open = await askFor(`until ${name}`);
+
+  return open === null ? null : open === box;
 }
 
 async function askFor(question: string): Promise<OpenBlackBox> {
