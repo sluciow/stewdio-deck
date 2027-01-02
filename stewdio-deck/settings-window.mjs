@@ -38,7 +38,8 @@ const PRIVACY = `
 <h2>Privacy</h2>
 <p class="sw-sub">What Stewdio Deck sends, and to whom.</p>
 ${paragraphs(
-  "It sends no usage data, and it doesn't check for new versions.",
+  "It sends no usage data.",
+  "<strong>New versions.</strong> When you open this window, it asks GitHub whether a newer Stewdio Deck is out, at most once an hour. GitHub sees your computer's IP address. You can turn this off under What's New.",
   "<strong>Voice packs.</strong> When the plugin starts, and from time to time while it runs, it fetches the list of Race Engineer voices from iracedeck.com, and downloads the voices themselves from iRaceDeck's releases on GitHub. Those servers see your computer's IP address, as with any download.",
   "<strong>Your screen.</strong> When you press a button that opens a black box, the plugin looks at the iRacing window to see which box is open. It keeps no picture, unless you turn on Save black box pictures under Diagnostics. Those pictures stay on your computer.",
   "Apart from that, and links you click yourself, it talks only to programs on your own computer or network: Stream Deck, iRacing, and SimHub if you have set it up.",
@@ -59,8 +60,13 @@ ${paragraphs(
 const UPDATES = `<section class="ird-sw-card">
   <h3 class="ird-sw-card-title">New versions</h3>
   <div class="ird-sw-card-body">
+    <sdpi-item label="Check for new versions">
+      <sdpi-checkbox setting="updateCheck" label="Tell me when a newer version is out" global default="true"></sdpi-checkbox>
+    </sdpi-item>
     <div class="ird-supporting-text">
-      Stewdio Deck doesn't look for new versions by itself. ${link(DOWNLOAD, "Get the newest one here")}.
+      While this is on, Stewdio Deck asks GitHub for its newest version when you open this window, and shows a note here
+      when yours is older. A change counts the next time you open the window.
+      You can also ${link(DOWNLOAD, "get the newest version yourself")}.
       Below are iRaceDeck's own release notes, up to the version this one is built on.
     </div>
   </div>
@@ -105,6 +111,13 @@ const PANES = {
   general: (pane) => rename(change(pane, section("ird-sw-card", "Usage data"), "", "usage data card")),
   updates: (pane) => {
     pane = change(pane, section("ird-sw-card", "Updates"), UPDATES, "updates card");
+    // Without a list it shows its note, and adds no card to iRaceDeck's release notes.
+    pane = change(
+      pane,
+      /<ird-update-notice list="sw-changelog"><\/ird-update-notice>/,
+      "<ird-update-notice></ird-update-notice>",
+      "update notice",
+    );
     pane = change(
       pane,
       /Release notes, and when iRaceDeck should show[^<]*/,
