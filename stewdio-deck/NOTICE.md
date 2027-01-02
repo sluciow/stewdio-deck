@@ -16,4 +16,4 @@ What is different:
 - **Show black box** on Fuel Service and Setup Chassis is gone, because Open black box replaces it.
 - Its windows and keys are orange, cream and dark gray.
 - It has its own plugin ID, name, pictures and settings folder, so it runs beside iRaceDeck.
-- It sends no usage counts to iRaceDeck and doesn't show their update notices.
+- It sends no usage counts to iRaceDeck. Its update notice is about new versions of Stewdio Deck, not theirs.

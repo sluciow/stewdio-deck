@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { colorPage, colorPicture, colorPlugin } from "../stewdio-deck/colors.mjs";
-import { openFuel } from "../stewdio-deck/make-plugin.mjs";
+import { checkOwnVersions, newestVersion, noticeVersions, openFuel } from "../stewdio-deck/make-plugin.mjs";
 import { settingsWindow } from "../stewdio-deck/settings-window.mjs";
 
 const pane = (id, body) => `<section class="sw-pane" id="pane-${id}" hidden>${body}</section>`;
@@ -27,7 +27,7 @@ function page(change = (text) => text) {
       pane("bindings", "iRaceDeck keys"),
       pane(
         "updates",
-        `<p>Release notes, and when iRaceDeck should show them.</p>${card("Updates", "ask")}Open the changelog in your browser<li>iRaceDeck now does more</li>`,
+        `<p>Release notes, and when iRaceDeck should show them.</p>${card("Updates", "ask")}<ird-update-notice list="sw-changelog"></ird-update-notice>Open the changelog in your browser<li>iRaceDeck now does more</li>`,
       ),
       pane("diagnostics", card("Logging", "iRaceDeck log")),
       pane(
@@ -85,6 +85,12 @@ describe("Stewdio Deck's settings window", () => {
     expect(boxes(general)).toEqual(boxes(partial.slice(0, partial.indexOf("];"))));
   });
 
+  it("has a switch for the new version notice, and keeps the notice out of iRaceDeck's release notes", () => {
+    expect(made.match(/<sdpi-checkbox setting="updateCheck"[^>]* global default="true">/g)).toHaveLength(1);
+    expect(made).toContain("<ird-update-notice></ird-update-notice>");
+    expect(made).not.toContain("doesn't check for new versions");
+  });
+
   it("keeps iRaceDeck's release notes and license, and says it isn't theirs", () => {
     expect(made).toContain("iRaceDeck now does more");
     expect(made).toContain("iRaceDeck Non-Commercial License");
@@ -130,6 +136,49 @@ describe("Stewdio Deck's colors", () => {
     expect(colorPage(`<button class="ird-override-preset" data-bg="#3a2a2a" data-text="#ffffff">`)).toBe(
       `<button class="ird-override-preset" data-bg="#333333" data-text="#FFFCF1">`,
     );
+  });
+});
+
+describe("the new version notice", () => {
+  const bundle = `const a="https://iracedeck.com/changelog.json";f({isEnabled:()=>1,getInstalledVersion:qC,logger:e.adapter.createLogger("UpdateCheck")})`;
+  const when = new Date("2027-01-02T03:00:00Z");
+
+  it("asks this fork's newest release, not iRaceDeck", () => {
+    const made = checkOwnVersions(bundle, "3.13.0.10024");
+
+    expect(made).toContain('"https://github.com/sluciow/stewdio-deck/releases/latest/download/version.json"');
+    expect(made).toContain('getInstalledVersion:()=>"3.13.0-10024",logger');
+    expect(made).not.toContain("iracedeck.com");
+  });
+
+  it.each([
+    ["3.13.0.10024", "3.13.0.10025", true],
+    ["3.13.0.10099", "3.14.0.10100", true],
+    ["3.13.0.10024", "3.13.0.10024", false],
+    ["3.13.0.10025", "3.13.0.10024", false],
+  ])("on %s, with %s released: notice %s", async (installed, released, shown) => {
+    const { createUpdateCheckService } = await import("../packages/app-updates/src/index.ts");
+    const installedVersion = checkOwnVersions(bundle, installed).match(/getInstalledVersion:\(\)=>"([^"]+)"/)[1];
+    const status = await createUpdateCheckService({
+      isEnabled: () => true,
+      getInstalledVersion: () => installedVersion,
+      fetchImpl: async () => new Response(JSON.stringify(newestVersion(released, when))),
+      logger: { debug() {}, info() {}, warn() {} },
+    }).get();
+
+    expect(status.state).toBe(shown ? "ok" : "unavailable");
+  });
+
+  it("writes the versions as Stewdio Deck does", () => {
+    const e = { latestVersion: "3.13.0-10025", installedVersion: "3.13.0-10024" };
+    const made = noticeVersions("`Version ${e.latestVersion} is available. You're on ${e.installedVersion}.`");
+
+    expect(new Function("e", `return ${made}`)(e)).toBe("Version 3.13.0.10025 is available. You're on 3.13.0.10024.");
+  });
+
+  it("stops when iRaceDeck changed its update check", () => {
+    expect(() => checkOwnVersions("", "1.0.0.1")).toThrow(/Expected one/);
+    expect(() => noticeVersions("")).toThrow(/Expected one/);
   });
 });
 

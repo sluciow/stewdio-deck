@@ -111,11 +111,14 @@ jobs:
         run: |
           npx --yes @elgato/cli@1.7.4 pack stewdio-deck/com.stewdio.deck.sdPlugin -o packed
           if ($LASTEXITCODE -ne 0) { throw "Pack failed (exit $LASTEXITCODE)" }
+          Copy-Item stewdio-deck/version.json packed/ -ErrorAction Stop
 
       - uses: actions/upload-artifact@v7
         with:
           name: stewdio-deck
-          path: packed/com.stewdio.deck.streamDeckPlugin
+          path: |
+            packed/com.stewdio.deck.streamDeckPlugin
+            packed/version.json
           if-no-files-found: error
 
   release:
@@ -129,13 +132,14 @@ jobs:
         with:
           name: stewdio-deck
 
-      # Not a v tag: those start iRaceDeck's own release.
+      # Not a v tag: those start iRaceDeck's own release. The plugins people have
+      # read version.json from the newest release, to say that there is a newer one.
       - name: Publish
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           version=$(unzip -p com.stewdio.deck.streamDeckPlugin com.stewdio.deck.sdPlugin/manifest.json | jq -r .Version)
-          gh release create "stewdio-$version" com.stewdio.deck.streamDeckPlugin \
+          gh release create "stewdio-$version" com.stewdio.deck.streamDeckPlugin version.json \
             --target "$GITHUB_SHA" --latest --title "Stewdio Deck $version" \
             --notes "Download com.stewdio.deck.streamDeckPlugin and double-click it. Stewdio Deck is based on iRaceDeck and is not affiliated with it or endorsed by its author."
