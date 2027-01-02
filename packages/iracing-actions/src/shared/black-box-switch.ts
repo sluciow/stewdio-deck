@@ -5,7 +5,7 @@
  * `showBlackBox` calls in here, and its queue runs the switch. Any newer press
  * that opens a box takes the waiting switch's place, so only one ever waits.
  *
- * The screen is never looked at when the time is up, only at a press. So the
+ * The screen is never looked at when the time is up, only when a box is asked for. So the
  * switch presses the opened box's own key and then the next one's: whatever is
  * showing by then, the next box ends up open.
  */
@@ -45,11 +45,6 @@ export function replaceBlackBoxSwitch(): number {
 /** Changes with every press that picks a box. */
 export function blackBoxTurn(): number {
   return turn;
-}
-
-/** A box was opened without a look, so the next press has to let it show first. */
-export function noteBlackBoxSwitch(to: BlackBoxId): void {
-  lastSwitch = { to, at: Date.now() };
 }
 
 /** Stop a waiting switch for good, because the driver picked a box some other way. */

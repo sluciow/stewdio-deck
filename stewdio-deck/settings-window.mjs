@@ -41,7 +41,7 @@ ${paragraphs(
   "It sends no usage data.",
   "<strong>New versions.</strong> When you open this window, it asks GitHub whether a newer Stewdio Deck is out, at most once an hour. GitHub sees your computer's IP address. You can turn this off under What's New.",
   "<strong>Voice packs.</strong> When the plugin starts, and from time to time while it runs, it fetches the list of Race Engineer voices from iracedeck.com, and downloads the voices themselves from iRaceDeck's releases on GitHub. Those servers see your computer's IP address, as with any download.",
-  "<strong>Your screen.</strong> When you press a button that opens a black box, the plugin looks at the iRacing window to see which box is open. It keeps no picture, unless you turn on Save black box pictures under Diagnostics. Those pictures stay on your computer.",
+  "<strong>Your screen.</strong> When you press a button that opens a black box, or drive into or out of pit lane with Pit lane turned on under General, the plugin looks at the iRacing window to see which box is open. It keeps no picture, unless you turn on Save black box pictures under Diagnostics. Those pictures stay on your computer.",
   "Apart from that, and links you click yourself, it talks only to programs on your own computer or network: Stream Deck, iRacing, and SimHub if you have set it up.",
 )}
 `;
@@ -72,7 +72,7 @@ const UPDATES = `<section class="ird-sw-card">
   </div>
 </section>`;
 
-/** The switch that black-box-reader.ts reads at each press. */
+/** The switch that black-box-reader.ts reads at each look. */
 const PICTURES = `<section class="ird-sw-card">
   <h3 class="ird-sw-card-title">Black box</h3>
   <div class="ird-sw-card-body">
@@ -89,32 +89,39 @@ const PICTURES = `<section class="ird-sw-card">
   </div>
 </section>`;
 
-/** What pit-lane-black-box.ts reads when the car enters pit lane. Fuel is its default too. */
+const BOXES = `
+    <option value="lap-timing">Lap Timing</option>
+    <option value="standings">Standings</option>
+    <option value="relative">Relative</option>
+    <option value="fuel">Fuel</option>
+    <option value="tires">Tires</option>
+    <option value="tire-info">Tire Info</option>
+    <option value="pit-stop">Pit-stop Adjustments</option>
+    <option value="in-car">In-car Adjustments</option>
+    <option value="mirror">Quick Access</option>
+    <option value="radio">Radio Adjustments</option>
+    <option value="weather">Weather</option>`;
+
+/** What pit-lane-black-box.ts reads when the car enters or leaves pit lane. It has the same defaults. */
 const PIT_LANE = `<section class="ird-sw-card">
   <h3 class="ird-sw-card-title">Pit lane</h3>
   <div class="ird-sw-card-body">
-    <sdpi-item label="Pit lane">
+    <sdpi-item label="Going in">
       <sdpi-checkbox setting="pitLaneBlackBoxEnabled" label="Open a black box when I enter pit lane" global></sdpi-checkbox>
     </sdpi-item>
     <sdpi-item label="Black box">
-      <sdpi-select setting="pitLaneBlackBox" global default="fuel">
-        <option value="lap-timing">Lap Timing</option>
-        <option value="standings">Standings</option>
-        <option value="relative">Relative</option>
-        <option value="fuel">Fuel</option>
-        <option value="tires">Tires</option>
-        <option value="tire-info">Tire Info</option>
-        <option value="pit-stop">Pit-stop Adjustments</option>
-        <option value="in-car">In-car Adjustments</option>
-        <option value="mirror">Quick Access</option>
-        <option value="radio">Radio Adjustments</option>
-        <option value="weather">Weather</option>
-      </sdpi-select>
+      <sdpi-select setting="pitLaneBlackBox" global default="fuel">${BOXES}</sdpi-select>
+    </sdpi-item>
+    <sdpi-item label="Going out">
+      <sdpi-checkbox setting="pitExitBlackBoxEnabled" label="Open a black box when I leave pit lane" global></sdpi-checkbox>
+    </sdpi-item>
+    <sdpi-item label="Black box">
+      <sdpi-select setting="pitExitBlackBox" global default="relative">${BOXES}</sdpi-select>
     </sdpi-item>
     <div class="ird-supporting-text">
-      Opens this box when you drive into pit lane, not when your car is towed or reset to its stall. It presses another
-      box's key first and then this one's, without looking at the screen, so that box may flash. Both need the same keys
-      here as in iRacing: see Key Bindings. It cancels a Switch afterwards that is still waiting.
+      Works when you drive in or out, not when your car is towed or reset to its stall. It looks at the screen and leaves
+      the box alone if it's already open. If it can't tell, it presses another box first, which may flash. The boxes need
+      the same keys here as in iRacing: see Key Bindings. It cancels a Switch afterwards that is still waiting.
     </div>
   </div>
 </section>`;

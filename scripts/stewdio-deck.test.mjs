@@ -72,7 +72,7 @@ describe("Stewdio Deck's settings window", () => {
     expect(made).toContain("Stewdio Deck log");
   });
 
-  it("has the pit lane box under General, with every box to pick from", () => {
+  it("has the pit lane boxes under General, with every box to pick from", () => {
     const general = made.slice(made.indexOf('id="pane-general"'), made.indexOf('id="pane-bindings"'));
     const boxes = (text) => [...text.matchAll(/value="([\w-]+)"|value: '([\w-]+)'/g)].map((m) => m[1] ?? m[2]);
     const partial = readFileSync(
@@ -82,7 +82,11 @@ describe("Stewdio Deck's settings window", () => {
 
     expect(general).toMatch(/<sdpi-checkbox setting="pitLaneBlackBoxEnabled"[^>]* global>/);
     expect(general).toMatch(/<sdpi-select setting="pitLaneBlackBox" global default="fuel">/);
-    expect(boxes(general)).toEqual(boxes(partial.slice(0, partial.indexOf("];"))));
+    expect(general).toMatch(/<sdpi-checkbox setting="pitExitBlackBoxEnabled"[^>]* global>/);
+    expect(general).toMatch(/<sdpi-select setting="pitExitBlackBox" global default="relative">/);
+
+    const all = boxes(partial.slice(0, partial.indexOf("];")));
+    expect(boxes(general)).toEqual([...all, ...all]);
   });
 
   it("has a switch for the new version notice, and keeps the notice out of iRaceDeck's release notes", () => {

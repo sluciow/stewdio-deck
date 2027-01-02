@@ -21,9 +21,9 @@ If a wrong box opens, turn on **Save black box pictures** in the plugin's settin
 
 ## Open a black box in pit lane
 
-In the plugin's settings, under **General**, turn on **Pit lane** and pick a box. It opens when you drive into pit lane, not when your car is towed or reset to its stall. It is off by default.
+In the plugin's settings, under **General**, **Pit lane** has two switches, both off by default: one opens a box when you drive into pit lane, the other when you drive out. Pick a box for each. They do nothing when your car is towed or reset to its stall.
 
-It doesn't look at the screen. It presses another box's key and then yours, so the other box may flash, and both keys have to match iRacing's. It cancels a **Switch afterwards** that is still waiting. A button you press in pit lane works as usual.
+Each looks at the screen once, as a button does, and leaves the box alone when it is already open. They cancel a **Switch afterwards** that is still waiting. A button you press in pit lane works as usual.
 
 ## Black box reader
 
