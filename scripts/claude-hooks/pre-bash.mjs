@@ -35,7 +35,7 @@ import {
   replayRebase,
   requiredStatusChecks,
 } from "./merge-gate-reads.mjs";
-import { fixEvidence, ghReader } from "./merge-gate-rest.mjs";
+import { fixEvidence, ghReader, openReplies } from "./merge-gate-rest.mjs";
 import { checkBash } from "./rules-bash.mjs";
 import { BASH, POWERSHELL } from "./shell-lexer.mjs";
 
@@ -150,7 +150,8 @@ if (typeof command === "string" && command.trim()) {
     replayRebase: memo(replayRebase),
     // How big an approved but unread fix is, and what the local review found there (#2213).
     fixSize: memo(fixSize),
-    fixEvidence: memo((repo, head, context, number, dir) => fixEvidence(ghReader(dir), repo, head, context, number)),
+    fixEvidence: memo((repo, number, head, context, dir) => fixEvidence(ghReader(dir), repo, number, head, context)),
+    openReplies: memo((repo, number, dir) => openReplies(ghReader(dir), repo, number)),
     prChangedFiles: memo(prChangedFiles),
     // The status checks the base branch's rules require, which a qualifying
     // `--admin` merge must show green (#1648), read of the confirmed repository.

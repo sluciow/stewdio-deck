@@ -16,9 +16,11 @@ import {
 } from "@iracedeck/event-bus";
 import { TrkLoc } from "@iracedeck/iracing-sdk";
 import {
+  type BoxDepartureState,
   type CarPitPlace,
   type ClassNeighborsState,
   type ClosingCarState,
+  createBoxDepartureState,
   createClassNeighborsState,
   createClosingCarState,
   createGapStabilityState,
@@ -252,7 +254,8 @@ export type TrackGapSideState = {
  * car was last seen arriving on the road, folded across the start/finish
  * line — not on `CarIdxLapCompleted`, so a car's lap count (including the
  * `-1` before its first crossing) never matters. A car's odometer, its last
- * distance and its trace are cleared on any tick it is on pit road, and once
+ * distance and its trace are cleared on any tick it is in the pits (by the
+ * pit-place tracker, so not while it only clips the approach zone), and once
  * an absence from the world outlasts a short grace (a one-tick blink keeps
  * them), so no sample bridges a pit visit or a real absence.
  */
@@ -894,6 +897,48 @@ export function createPitStopPositionState(): PitStopPositionState {
 }
 
 /**
+ * The pit limiter warnings' memory (`diff/limiter.ts`), written by
+ * `diffLimiter` alone.
+ *
+ * Recreated with the state at a session change and a disconnect. Kept in part
+ * across the replay wipe by {@link resetLimiterWarningsForReplay}.
+ */
+export type LimiterWarningsState = {
+  /** Whether a tick with the player in the car was seen; the first one on pit road only seeds the readings below. */
+  initialized: boolean;
+  /** `OnPitRoad` on the last tick. */
+  lastOnPitRoad: boolean;
+  /** Whether the limiter was engaged on the last tick, wherever the car was. */
+  lastLimiter: boolean;
+  /** Tick clock (`now`, ms) of the last `limiter.speeding`; `0` before the first. */
+  speedingWarnedAt: number;
+  /** Whether the car left its box and has not got going since (issue #1993). */
+  boxDeparture: BoxDepartureState;
+};
+
+/** Nothing seen yet: the initial state. */
+export function createLimiterWarningsState(): LimiterWarningsState {
+  return {
+    initialized: false,
+    lastOnPitRoad: false,
+    lastLimiter: false,
+    speedingWarnedAt: 0,
+    boxDeparture: createBoxDepartureState(),
+  };
+}
+
+/**
+ * What the limiter warnings keep across the replay wipe (issue #1993): only
+ * that the car was in its box, or had just left it. The replay state holds for
+ * a second after the driver is back, so a car that pulls away inside that
+ * second is first seen live outside its box, and would never be reminded. The
+ * readings and the cooldown re-seed.
+ */
+export function resetLimiterWarningsForReplay(slice: LimiterWarningsState): LimiterWarningsState {
+  return { ...createLimiterWarningsState(), boxDeparture: slice.boxDeparture };
+}
+
+/**
  * What the pit-stop position slice keeps across the replay wipe (issue
  * #1756): every field, the open window with its entry cars, `reachedPitRoad`
  * latch, rejoin edge and last place included (decision 5, the #771 precedent
@@ -1035,11 +1080,18 @@ export type CarPitPlaceState = {
    * clipped the zone; back in the zone, it was on its way in.
    */
   strayed: (PitApproachPosition | null)[];
+  /**
+   * Per car, by carIdx: where it was last read in the zone since the distance
+   * alone confirmed its entry (issue #2227); `null` when it did not, and once
+   * the car reached pit road or its stall, or was out of the world for longer
+   * than a blink. Back on the circuit next, it clipped the zone after all.
+   */
+  byDistance: (PitApproachPosition | null)[];
   /** Per car, by carIdx: the clocks of the tick it came back onto the circuit from the pits; `null` when not seen to. */
   rejoined: ({ readonly sessionTime: number; readonly sessionTick: number } | null)[];
   /**
    * Per car, by carIdx: the tick it came back onto the track from an approach
-   * never confirmed (its clocks, the car's lap and the wall clock, epoch ms),
+   * never confirmed, or by the distance alone (its clocks, the car's lap and lap fraction, and the wall clock, epoch ms),
    * until it is named as a clip, drives into the pits after all or leaves the
    * world (issues #1728, #2067); `null` otherwise.
    */
@@ -1047,6 +1099,9 @@ export type CarPitPlaceState = {
     readonly sessionTime: number;
     readonly sessionTick: number;
     readonly lap: number | null;
+    readonly pct: number | null;
+    /** Whether the distance had confirmed its entry. */
+    readonly long: boolean;
     readonly at: number;
   } | null)[];
   /**
@@ -1054,13 +1109,28 @@ export type CarPitPlaceState = {
    * beside, came before the player had completed the first racing lap (#2066).
    */
   onFirstLap: boolean[];
+  /**
+   * Per car, by carIdx: whether it has driven as far in the zone as confirms an
+   * entry elsewhere, on the approach it is on or was last read beside (#2227).
+   */
+  drivenLong: boolean[];
   /** Whether the step has seeded {@link places}; its first tick seeds and reads no edge. */
   seeded: boolean;
 };
 
 /** Nothing seen (issue #1926): the initial state, and the replay wipe's. */
 export function createCarPitPlaceState(): CarPitPlaceState {
-  return { places: [], episodes: [], strayed: [], rejoined: [], leftZone: [], onFirstLap: [], seeded: false };
+  return {
+    places: [],
+    episodes: [],
+    strayed: [],
+    byDistance: [],
+    rejoined: [],
+    leftZone: [],
+    onFirstLap: [],
+    drivenLong: [],
+    seeded: false,
+  };
 }
 
 /**
@@ -1288,7 +1358,7 @@ export type PitCycleState = {
    * The cars that crossed the player on an approach whose pit entry is not
    * confirmed yet (#1728), by carIdx: the tick (ms) of the latest such
    * crossing. No change is judged while one is here, for
-   * `OVERTAKE_PIT_ENTRY_WAIT_MS` at the most. Emptied with the crossings of
+   * `pitEntryWaitMs` at the most. Emptied with the crossings of
    * {@link settled}.
    */
   readonly awaiting: Map<number, number>;
@@ -3153,12 +3223,11 @@ export type TranslatorState = {
   lastPitstopActive: boolean;
   pitstopActiveSince: number;
 
-  // ── Pit limiter warnings ────────────────────────────────────────────────
-  limiterInitialized: boolean;
-  lastOnPitRoadForLimiter: boolean;
-  lastLimiterOnPitRoad: boolean;
-  speedingWarnedAt: number;
+  // ── Pit limiter warnings (issue #1993) ──────────────────────────────────
+  /** What the limiter warnings remember, see {@link LimiterWarningsState}. Owned by `diffLimiter`. */
+  limiterWarnings: LimiterWarningsState;
 
+  // ── Pit road speeding (issue #912) ──────────────────────────────────────
   /**
    * True between `pitSpeeding.started` and `pitSpeeding.ended` (issue #912).
    *
@@ -3776,6 +3845,8 @@ export type TranslatorState = {
    * state on a session change.
    */
   lapCrossing: LapCrossingState;
+  /** See {@link PlayerCrossingState}. Wiped with the rest of the state at both replay edges. */
+  playerCrossing: PlayerCrossingState;
 };
 
 /**
@@ -3788,17 +3859,15 @@ export type LapCrossingState = {
   /** The `LapCompleted` value last seen; `null` before the first tick. */
   lap: number | null;
   /**
-   * Whether the checkered flag was already flying when that value appeared —
-   * on the tick before AND the crossing tick (a flag rising on the crossing
-   * tick itself is not one the player took, the #771 rule). The finish is
+   * Whether the player made that crossing with the checkered flag already
+   * flying, as `stepPlayerCrossing` answered on the tick the value appeared
+   * ({@link PlayerCrossingState}, issue #2122). The finish is
    * decided from the crossing, never from the bit at the later tick
    * `lap.completed` is emitted: that emit waits up to
    * `LAP_RESULTS_SYNC_MAX_WAIT_MS` for standings, long enough for the leader
    * to take the flag behind a lapped player who crossed a moment earlier.
    */
   underCheckered: boolean;
-  /** The previous tick's checkered bit, for {@link underCheckered}. */
-  prevCheckered: boolean;
   /** The tick's clock (`now`, ms) on the crossing tick, which bounds the wait for a time after a refused lap. */
   since: number;
   /**
@@ -3813,7 +3882,27 @@ export type LapCrossingState = {
 
 /** A {@link LapCrossingState} with no crossing seen: the initial state, and the session-change reset. */
 export function createLapCrossingState(): LapCrossingState {
-  return { lap: null, underCheckered: false, prevCheckered: false, since: 0, lapTimeAtCrossing: 0 };
+  return { lap: null, underCheckered: false, since: 0, lapTimeAtCrossing: 0 };
+}
+
+/**
+ * What `stepPlayerCrossing` (`diff/player-crossing.ts`, its one writer)
+ * remembers of the player's last crossing of the start/finish line (issue
+ * #2122): `LapCompleted` can step a tick after the car crossed, and the
+ * checkered flag must be judged at the crossing.
+ */
+export type PlayerCrossingState = {
+  /** The previous live tick's checkered bit. */
+  prevCheckered: boolean;
+  /** Whole laps in the player's last line reading; `null` before the first. */
+  lineLap: number | null;
+  /** The last crossing seen in the line readings, by the lap it completed; `null` before one. */
+  atLine: { lap: number; underCheckered: boolean } | null;
+};
+
+/** A {@link PlayerCrossingState} with nothing seen. */
+export function createPlayerCrossingState(): PlayerCrossingState {
+  return { prevCheckered: false, lineLap: null, atLine: null };
 }
 
 /** The player's official finishing position in a race (issue #1278); `0` = unknown. */
@@ -3943,10 +4032,7 @@ export function createInitialState(): TranslatorState {
     lastPitstopActive: false,
     pitstopActiveSince: 0,
 
-    limiterInitialized: false,
-    lastOnPitRoadForLimiter: false,
-    lastLimiterOnPitRoad: false,
-    speedingWarnedAt: 0,
+    limiterWarnings: createLimiterWarningsState(),
     pitSpeedingActive: false,
     pitSpeedingUnderLimitSince: 0,
 
@@ -4078,5 +4164,6 @@ export function createInitialState(): TranslatorState {
     raceFinishedFired: false,
     raceFinish: null,
     lapCrossing: createLapCrossingState(),
+    playerCrossing: createPlayerCrossingState(),
   };
 }

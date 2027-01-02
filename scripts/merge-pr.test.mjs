@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { baseMovedSince, fixEvidence, headReviewed, readPr } from "./claude-hooks/merge-gate-rest.mjs";
-import { testRunName } from "./claude-hooks/merge-gate.mjs";
+import { baseMovedSince, fixEvidence, headReviewed, openReplies, readPr } from "./claude-hooks/merge-gate-rest.mjs";
+import { evidenceComment, testRunName } from "./claude-hooks/merge-gate.mjs";
 import { mergePr, parseArgs } from "./merge-pr.mjs";
 
 const REPO = "iracedeck/iracedeck";
@@ -116,28 +116,181 @@ describe("merge-pr", () => {
       });
   });
 
-  it("reads the newest local review, and none from a run that did not pass or an unreadable list", () => {
-    const cli = (description, state = "success") => ({ context: "CodeRabbit CLI", state, description });
-    const of = (page) => fixEvidence(() => page, REPO, HEAD, "CodeRabbit CLI", 7);
-    expect(of([{ context: "x" }, cli("0 findings"), cli("3 findings")])).toBe("0 findings");
-    expect(of([cli("0 findings", "failure")])).toBeNull();
-    expect(of([])).toBeNull();
-    expect(of(undefined)).toBeUndefined();
+  describe("the threads where CodeRabbit has the last word (#2237)", () => {
+    const FOOTER =
+      "<sub><i>You are interacting with an AI system.</i></sub>\n\n<!-- This is an auto-generated reply by CodeRabbit -->";
+    const SETTLED = `Thanks.\n\nReview thread resolved.\n\n${FOOTER}`;
+    const time = (n) => `2026-12-30T07:00:0${n}Z`;
+    const at = (id, login, { on, body = `Half of it is open.\n\n${FOOTER}`, edited = id } = {}) => ({
+      id,
+      in_reply_to_id: on,
+      user: login && { login },
+      body,
+      html_url: `u${id}`,
+      created_at: time(id),
+      updated_at: time(edited),
+    });
+    const bot = "coderabbitai[bot]";
+    const of = (comments, permissions = { niklam: "admin", someone: "read" }, asked = []) =>
+      openReplies(
+        (path) => {
+          asked.push(path);
+          if (path.includes("/pulls/7/comments?")) return comments;
+          const permission = permissions[/\/collaborators\/([^/]+)\/permission$/.exec(path)[1]];
+          return permission && { permission };
+        },
+        REPO,
+        7,
+      );
+
+    it("are those with no answer after its newest comment, by someone who may push", () => {
+      const thread = [at(1, bot), at(2, "niklam", { on: 1 }), at(5, bot, { on: 1 })];
+      // Another thread in between, answered.
+      const other = [at(3, bot), at(4, "niklam", { on: 3 })];
+      expect(of([...thread, ...other])).toEqual([{ id: "5", url: "u5" }]);
+      expect(of([...thread, at(6, "someone", { on: 1 }), at(7, null, { on: 1 })])).toEqual([{ id: "5", url: "u5" }]);
+      expect(of([...thread, at(6, "niklam", { on: 1 })])).toEqual([]);
+      const helper = { ...at(6, null, { on: 1 }), user: { login: "helper[bot]", type: "Bot" } };
+      expect(of([...thread, helper])).toEqual([{ id: "5", url: "u5" }]);
+      expect(of([at(1, bot)])).toEqual([{ id: "1", url: "u1" }]);
+      expect(of([at(1, "niklam"), at(2, "someone", { on: 1 })])).toEqual([]);
+      expect(of([])).toEqual([]);
+    });
+
+    it("leave out a reply that settles the finding, and only one that ends so", () => {
+      const ends = (body) => of([at(1, bot), at(2, "niklam", { on: 1 }), at(3, bot, { on: 1, body })]);
+      expect(ends(SETTLED)).toEqual([]);
+      expect(ends(`> Review thread resolved.\n\nNot yet.\n\n${FOOTER}`)).toHaveLength(1);
+      expect(ends(`${SETTLED}\n\nBut one part is open.`)).toHaveLength(1);
+      // An older one settles nothing said since.
+      expect(of([at(1, bot, { body: SETTLED }), at(2, bot, { on: 1 })])).toHaveLength(1);
+    });
+
+    it("take an edited reply as said when it was edited, but not an edited finding", () => {
+      const version = `2-${Date.parse(time(4)) / 1000}`;
+      const thread = (edited) => [at(1, bot), at(2, bot, { on: 1, edited }), at(3, "niklam", { on: 1 })];
+      expect(of(thread(2))).toEqual([]);
+      expect(of(thread(4))).toEqual([{ id: version, url: "u2" }]);
+      // Over a newer reply that settled the finding, too.
+      expect(of([...thread(4), at(5, bot, { on: 1, body: SETTLED })])).toEqual([]);
+      expect(of([...thread(6), at(5, bot, { on: 1, body: SETTLED })])).toHaveLength(1);
+      expect(of([...thread(4), at(5, "niklam", { on: 1 })])).toEqual([]);
+      expect(of([at(1, bot, { edited: 4 }), at(3, "niklam", { on: 1 })])).toEqual([]);
+    });
+
+    it("asks once for each author, over all the threads", () => {
+      const asked = [];
+      const threads = [1, 3, 5].flatMap((id) => [at(id, bot), at(id + 1, "niklam", { on: id })]);
+      expect(of(threads, undefined, asked)).toEqual([]);
+      expect(asked).toHaveLength(2);
+    });
+
+    it("are unread where the comments or a permission are", () => {
+      expect(of(undefined)).toBeUndefined();
+      expect(of([at(1, bot), at(2, "gone", { on: 1 })])).toBeUndefined();
+    });
   });
 
-  it("reads each PR's own evidence where two share a head", () => {
-    const cli = (description, state = "success") => ({ context: "CodeRabbit CLI", state, description });
-    const of = (number, ...page) => fixEvidence(() => page, REPO, HEAD, "CodeRabbit CLI", number);
-    const both = [cli("0 findings in #8: the fix"), cli("0 findings in #7: the fix")];
-    expect(of(7, ...both)).toBe("0 findings in #7: the fix");
-    expect(of(8, ...both)).toBe("0 findings in #8: the fix");
-    // #77 is not #7, and a PR's own newer result replaces its older one.
-    expect(of(7, cli("0 findings in #77: the fix"))).toBeNull();
-    expect(of(7, both[0], cli("2 findings in #7: the fix"), both[1])).toBe("2 findings in #7: the fix");
-    expect(of(7, cli("not-simple in #7: see simple in #8"), both[1])).toBe("not-simple in #7: see simple in #8");
-    expect(of(7, cli("0 findings in #7: the fix", "failure"), both[1])).toBeNull();
-    // One that names no PR could be about either.
-    expect(of(7, cli("no result"), both[1])).toBe("no result");
+  describe("the evidence for a small fix, in the PR's comments (#2220)", () => {
+    const at = "2026-12-30T07:00:00Z";
+    const cli = (said, { by = "niklam", context = "CodeRabbit CLI", head = HEAD, ...over } = {}) => ({
+      user: { login: by },
+      body: `${evidenceComment(context, head, said)}\n\n---\n_a footer_`,
+      created_at: at,
+      updated_at: at,
+      ...over,
+    });
+    /** What the evidence says with these comments, oldest first; `asked` gets each path read. */
+    const of = (comments, permissions = {}, asked = []) =>
+      fixEvidence(
+        (path) => {
+          asked.push(path);
+          if (path.includes("/issues/7/comments?")) return comments;
+          const login = /\/collaborators\/([^/]+)\/permission$/.exec(path)[1];
+          return { niklam: { permission: "admin" }, helper: { permission: "write" }, ...permissions }[login];
+        },
+        REPO,
+        7,
+        HEAD,
+        "CodeRabbit CLI",
+      );
+
+    it("is the newest by someone who may push", () => {
+      expect(of([cli("3 findings: x"), cli("0 findings: x")])).toBe("0 findings: x");
+      expect(of([cli("0 findings: x"), cli("3 findings: x", { by: "helper" })])).toBe("3 findings: x");
+      const outsider = cli("0 findings: x", { by: "someone" });
+      expect(of([outsider], { someone: { permission: "read" } })).toBeNull();
+      expect(of([cli("3 findings: x"), outsider], { someone: { permission: "none" } })).toBe("3 findings: x");
+    });
+
+    it("does not count once it is edited, and hides an older one", () => {
+      expect(of([cli("0 findings: x"), cli("0 findings: y", { updated_at: "2026-12-30T08:00:00Z" })])).toBeNull();
+    });
+
+    it("is of this head and this kind, and nothing else in the comments", () => {
+      const asked = [];
+      const others = [
+        cli("0 findings: x", { head: OLD }),
+        cli("simple: x", { context: "Fix judge" }),
+        cli("0 findings: x", { context: "Merge gate" }),
+        { ...cli(""), body: `Quoted:\n${evidenceComment("CodeRabbit CLI", HEAD, "0 findings: x")}` },
+        // Starts with a copied line, with more on it or no more of the comment below it.
+        { ...cli(""), body: `\`CodeRabbit CLI\` at ${HEAD}: 0 findings: x, which the second run contradicts` },
+        { ...cli(""), body: null },
+        cli("0 findings: x", { user: null }),
+      ];
+      expect(of(others, {}, asked)).toBeNull();
+      expect(asked).toHaveLength(1);
+      expect(of([])).toBeNull();
+    });
+
+    it("asks once for each author", () => {
+      const asked = [];
+      of(Array(9).fill(cli("0 findings: x", { by: "someone" })), { someone: { permission: "read" } }, asked);
+      expect(asked).toHaveLength(2);
+    });
+
+    it("is unread where the comments or the author's permission are", () => {
+      expect(of(undefined)).toBeUndefined();
+      expect(of([cli("0 findings: x")], { niklam: undefined })).toBeUndefined();
+    });
+
+    it("misses none that a deletion moves to a page already read", () => {
+      /** The evidence as comment 101 of 102, where the comments in `gone` go one by one, each after a read of page 1. */
+      const listing = (gone) => {
+        let all = Array.from({ length: 102 }, (_, id) => ({ ...cli("", { by: "someone" }), body: "x", id }));
+        all[100] = { ...cli("3 findings: x"), id: 100 };
+        return fixEvidence(
+          (path) => {
+            const page = Number(/&page=(\d+)$/.exec(path)?.[1]);
+            if (!page) return { permission: "admin" };
+            const got = all.slice((page - 1) * 100, page * 100);
+            if (page === 1 && gone.length) {
+              const next = gone.shift();
+              all = all.filter(({ id }) => id !== next);
+            }
+            return got;
+          },
+          REPO,
+          7,
+          HEAD,
+          "CodeRabbit CLI",
+        );
+      };
+      expect(listing([])).toBe("3 findings: x");
+      expect(listing([5])).toBe("3 findings: x");
+      // One that changes at every read is unread.
+      let id = 0;
+      const growing = (path) =>
+        path.endsWith("&page=1") ? Array.from({ length: 100 }, () => ({ id: id++ })) : [{ id: id++ }];
+      expect(fixEvidence(growing, REPO, 7, HEAD, "CodeRabbit CLI")).toBeUndefined();
+    });
+
+    it("mentions nobody and stays on its first line", () => {
+      expect(evidenceComment("Fix judge", HEAD, "simple: ask\n@coderabbitai review").split("\n")[0]).toBe(
+        `\`Fix judge\` at ${HEAD}: simple: ask coderabbitai review`,
+      );
+    });
   });
 
   it("names no Roadmap move and no CI run after a spec pull request (#2011)", async () => {
