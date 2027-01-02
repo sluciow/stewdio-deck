@@ -574,6 +574,23 @@ export function planTireToggle(
   return { clear: true, request: ALL_TIRES.filter((tire) => tireState[tire] !== configured.includes(tire)) };
 }
 
+/**
+ * How long a press's own request stands in for telemetry (Stewdio Deck).
+ * iRacing shows a pit command a tick or two later, so this is generous, the
+ * same as `FUEL_STEP_WATCH_MS`.
+ */
+const TIRES_SHOWN_MS = 300;
+
+/** The four tires, with only these asked for. */
+function onlyTires(tires: readonly TireCorner[]): Record<TireCorner, boolean> {
+  return {
+    lf: tires.includes("lf"),
+    rf: tires.includes("rf"),
+    lr: tires.includes("lr"),
+    rr: tires.includes("rr"),
+  };
+}
+
 /** Ask the pit crew for one tire, at the pressure already set for it. */
 function requestTire(tire: TireCorner): boolean {
   const { pit } = getCommands();
@@ -775,6 +792,8 @@ export const TIRE_SERVICE_UUID = "com.iracedeck.sd.core.tire-service" as const;
 export class TireService extends SimIRacingAction<TireServiceSettings> {
   private activeContexts = new Map<string, TireServiceSettings>();
   private lastState = new Map<string, string>();
+  /** What the last press of any tire key left asked for, and when: see {@link currentTires}. */
+  private lastRequest: { tires: Record<TireCorner, boolean>; at: number } | null = null;
 
   /**
    * An unstamped key's `toggleMode` default, in the `addedWithVersion`
@@ -925,6 +944,22 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
     return `${settings.mode}|${settings.tires.join(",")}|${tireState.lf}|${tireState.rf}|${tireState.lr}|${tireState.rr}|${compound.player}|${compound.pitSv}|${tires.length}|${compoundType}|${borderKey}|${granularity ?? "none"}`;
   }
 
+  /**
+   * The tires asked for right now (Stewdio Deck). A press computes what to send
+   * from this, so one that follows before telemetry shows the last press has to
+   * build on that press, or it would undo it: two keys at once, a Multi Action.
+   */
+  private currentTires(telemetry: TelemetryData | null): Record<TireCorner, boolean> {
+    const last = this.lastRequest;
+
+    return last && performance.now() - last.at < TIRES_SHOWN_MS ? last.tires : getTireState(telemetry);
+  }
+
+  /** Remember what a press left asked for, for {@link currentTires}. */
+  private rememberTires(tires: readonly TireCorner[]): void {
+    this.lastRequest = { tires: onlyTires(tires), at: performance.now() };
+  }
+
   private async executeAction(rawSettings: unknown): Promise<void> {
     if (!this.sdkController.getConnectionStatus()) {
       this.logger.info("Not connected to iRacing");
@@ -940,6 +975,7 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
         const success = getCommands().pit.allTires();
 
         if (success) {
+          this.rememberTires(ALL_TIRES);
           this.logger.info("Change all tires sent");
         } else {
           this.logger.warn("Failed to send change all tires");
@@ -971,6 +1007,7 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
         const success = getCommands().pit.clearTires();
 
         if (success) {
+          this.rememberTires([]);
           this.logger.info("Clear tires sent");
         } else {
           this.logger.warn("Failed to send clear tires");
@@ -1001,7 +1038,7 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
 
         const toggleMode = resolveToggleMode(settings);
 
-        const tireState = getTireState(telemetry);
+        const tireState = this.currentTires(telemetry);
         const { clear, request } = planTireToggle(effective, tireState, toggleMode);
 
         this.logger.debug(`Tires: clear=${clear}, request=[${request.join(",")}] (toggleMode=${toggleMode})`);
@@ -1015,6 +1052,7 @@ export class TireService extends SimIRacingAction<TireServiceSettings> {
         const success = request.map(requestTire).every(Boolean);
 
         if (success) {
+          this.rememberTires(clear ? request : ALL_TIRES.filter((tire) => tireState[tire] || request.includes(tire)));
           this.logger.info("Tire toggle sent");
         } else {
           this.logger.warn("Failed to send tire toggle");
