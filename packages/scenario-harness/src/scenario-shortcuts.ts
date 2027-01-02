@@ -444,6 +444,7 @@ function startCountdown(seconds: StartCountdownSeconds): BusEventShortcut {
   };
 }
 
+/** The spotter reads a sim with no telemetry as gone and says nothing (#1890), so its buttons need a connected mock. */
 function radar(label: string, from: string, to: string): BusEventShortcut {
   return {
     id: `radar-${to.replace(/\s+/g, "-")}`,
@@ -451,6 +452,7 @@ function radar(label: string, from: string, to: string): BusEventShortcut {
     label,
     event: "radar.changed",
     data: { from, to },
+    requires: ["sdk-connected"],
   };
 }
 
@@ -2587,7 +2589,7 @@ const PACE_LAP_S = 45;
 
 /** From before the stretch the usual speed is measured on, to where a drive past the pit entry has settled. */
 const PACE_FROM_M = -175;
-const PACE_TO_M = 420;
+const PACE_TO_M = 520;
 
 const pacePct = (metres: number): number => PACE_ZONE_PCT + metres / PACE_TRACK_M;
 
@@ -2657,19 +2659,24 @@ const PACE_RIVALS_CLIP: readonly TelemetryStep[] = [
 
 /**
  * The player past the pit entry, `everyS` of session time a step, from `atS`
- * on; `untilM` ends it sooner. Each step is held for `holdMs`.
+ * on; `untilM` ends it sooner, and it leaves the zone at `zoneM`. Each step is held for `holdMs`.
  */
 function pacePass(
   atS: number,
   speed: (metres: number) => number,
-  { everyS, holdMs, untilM = PACE_TO_M }: { everyS: number; holdMs: number; untilM?: number },
+  {
+    everyS,
+    holdMs,
+    untilM = PACE_TO_M,
+    zoneM = PACE_ZONE_M,
+  }: { everyS: number; holdMs: number; untilM?: number; zoneM?: number },
 ): TelemetryStep[] {
   const steps: TelemetryStep[] = [];
   let sessionTime = atS;
 
   for (let metres = PACE_FROM_M; metres < untilM;) {
     const mps = speed(metres);
-    const inZone = metres >= 0 && metres < PACE_ZONE_M;
+    const inZone = metres >= 0 && metres < zoneM;
 
     steps.push({
       patch: {
@@ -2766,6 +2773,13 @@ const PACE_NORMAL_SHORTCUT = pitEntryPaceShortcut(
   "Clipped pit entry: a normal lap (silent)",
   "Drives the TRANSLATOR at a track whose racing line runs through the approach zone, for a third lap at your usual speed. Expect NOTHING.",
   pacePass(400, paceUsual, PACE_REAL_TIME),
+);
+
+const PACE_LONG_CLIP_SHORTCUT = pitEntryPaceShortcut(
+  "pit-entry-pace-long-clip",
+  "Clipped pit entry: 140 m in the zone (silent)",
+  "Drives the TRANSLATOR at a track whose racing line runs through the approach zone, for a third lap at your usual speed that stays in the zone for 140 m, as at Oran Park South (issue #2227). Expect NOTHING.",
+  pacePass(400, paceUsual, { ...PACE_REAL_TIME, zoneM: 140 }),
 );
 
 const PACE_TRAFFIC_SHORTCUT = pitEntryPaceShortcut(
@@ -4540,6 +4554,7 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
   APPROACH_ENTRY_SHORTCUT,
   PACE_ENTRY_SHORTCUT,
   PACE_NORMAL_SHORTCUT,
+  PACE_LONG_CLIP_SHORTCUT,
   PACE_TRAFFIC_SHORTCUT,
   PACE_SLOW_EXIT_SHORTCUT,
   KNOWN_CLIPPED_TRACK_SHORTCUT,
@@ -5685,6 +5700,25 @@ export const SCENARIO_SHORTCUTS: readonly ScenarioShortcut[] = [
       driverFirstName: "Chris",
       approachId: null,
       gapSeconds: 1.4,
+      trend: "closing",
+    },
+  }),
+  raceOnlyAtRacingSpeed({
+    id: "briefing-ahead-numbered",
+    category: "Briefing",
+    label: "Chris, car 19, ahead",
+    description:
+      'Apply the race session preset first: it gives the car its number. With Call Other Drivers By on Car number: "Car nineteen is ahead, and we\'re catching. The gap is two point four seconds. B license, safety rating three point two. iRating one point five K." On First name, as the harness boots, it starts "Chris is ahead". Silent for thirty seconds after another briefing on the car ahead.',
+    event: "classNeighbor.offered",
+    data: {
+      side: "ahead",
+      carIdx: 3,
+      reason: "lap",
+      lapsCompleted: 5,
+      driver: { licenseClass: "b", safetyRatingHundredths: 320, irating: 1500 },
+      driverFirstName: "Chris",
+      approachId: null,
+      gapSeconds: 2.4,
       trend: "closing",
     },
   }),
