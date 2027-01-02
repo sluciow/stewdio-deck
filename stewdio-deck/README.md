@@ -7,6 +7,8 @@ A Stream Deck plugin for iRacing, based on [iRaceDeck](https://github.com/iraced
 1. Download `com.stewdio.deck.streamDeckPlugin` from the [newest release](https://github.com/sluciow/stewdio-deck/releases/latest).
 2. Double-click it. A newer version installs over the old one and keeps its settings.
 
+When you open the plugin's settings and a newer version is out, **What's New** has an **UPDATE** mark and a link to it. Turn that off there with **Check for new versions**.
+
 It runs beside iRaceDeck and has its own settings, so key bindings and SimHub roles have to be set in it once. Turn on the spoken Race Engineer in only one of the two, or you hear both.
 
 ## Open a black box from a button
