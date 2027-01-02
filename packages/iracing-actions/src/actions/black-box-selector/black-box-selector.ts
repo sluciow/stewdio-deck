@@ -45,6 +45,7 @@ import { getGlobalColors, onGlobalSettingsChange } from "@iracedeck/settings";
 import z from "zod";
 
 import { ADJUST_REPEAT_INTERVAL_MS, ADJUST_REPEAT_SAFETY_MS } from "../../shared/adjust-styles.js";
+import { forgetBlackBoxSwitch } from "../../shared/black-box-switch.js";
 import {
   BLACK_BOX_CONTROL_KEYS,
   BLACK_BOX_GLOBAL_KEYS,
@@ -253,6 +254,13 @@ export function generateBlackBoxSelectorSvg(settings: BlackBoxSelectorSettings, 
   return assembleIcon({ graphicSvg: iconSvg, colors, title, border, graphic, bindingMissing });
 }
 
+/** A key that picks a box ends another key's waiting "Switch afterwards" (Stewdio Deck). */
+function endSwitchFor(settingKey: string): void {
+  const { cycleNext, cyclePrevious } = BLACK_BOX_CONTROL_KEYS;
+
+  if ([...Object.values(BLACK_BOX_GLOBAL_KEYS), cycleNext, cyclePrevious].includes(settingKey)) forgetBlackBoxSwitch();
+}
+
 /**
  * Black Box Selector Action
  * Cycles through or directly selects iRacing black box screens, toggles the
@@ -272,7 +280,11 @@ export class BlackBoxSelector extends ConnectionStateAwareAction<BlackBoxSelecto
     logger: this.logger,
     setDialImage: (action, image) => this.setDialImage(action, image),
     setDialNameCard: (action, image) => this.setDialNameCard(action, image),
-    tapBinding: (settingKey) => this.tapBinding(settingKey),
+    tapBinding: (settingKey) => {
+      endSwitchFor(settingKey);
+
+      return this.tapBinding(settingKey);
+    },
     isBindingMissing: (keys) => this.isBindingMissing(keys),
   });
 
@@ -340,6 +352,7 @@ export class BlackBoxSelector extends ConnectionStateAwareAction<BlackBoxSelecto
     // Toggle Size and the Selected Control presses need no #818 prime-then-target
     // sequence: they act on whatever box is shown, whichever it is (#1238, #1585).
     if (!blackBoxKeyRepeats(settings)) {
+      endSwitchFor(settingKey);
       await this.tapBinding(settingKey);
 
       return;

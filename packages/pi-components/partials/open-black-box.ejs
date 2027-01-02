@@ -7,7 +7,8 @@
 
   Every box's key is on the page, the chosen one shown: `ird-key-binding` stores
   its default the first time it renders, so a box works without a visit to the
-  Key Bindings page. Keypad only: a dial has no single press to open a box on.
+  Key Bindings page. "Switch afterwards" draws its own key row for the same reason.
+  Keypad only: a dial has no single press to open a box on.
 %>
 <%
 var __boxes = [
@@ -45,6 +46,35 @@ var __boxes = [
     in a borderless window. If it can't tell, it presses another box first and then this
     one, which may flash. The key above has to match iRacing's, and every button shares it.
   </div>
+  <div data-switch-black-box style="display: none">
+    <sdpi-item label="Switch afterwards">
+      <sdpi-checkbox setting="switchBlackBox" label="Show another box after some seconds"></sdpi-checkbox>
+    </sdpi-item>
+    <div data-switch-black-box-on style="display: none">
+      <sdpi-item label="Switch to">
+        <sdpi-select setting="switchBlackBoxTo" default="previous">
+          <option value="previous">The box that was open before</option>
+          <% __boxes.forEach(function (b) { %><option value="<%= b.value %>"><%= b.label %></option>
+          <% }); %>
+        </sdpi-select>
+      </sdpi-item>
+      <% __boxes.forEach(function (b) { %>
+      <div data-switch-black-box-key="<%= b.value %>" style="display: none">
+        <sdpi-item label="<%= b.label %> key">
+          <ird-key-binding setting="<%= b.setting %>" default="<%= b.key %>" global></ird-key-binding>
+        </sdpi-item>
+      </div>
+      <% }); %>
+      <sdpi-item label="After (seconds)">
+        <sdpi-textfield id="switch-black-box-seconds" setting="switchBlackBoxSeconds" default="10" placeholder="10" maxlength="3"></sdpi-textfield>
+      </sdpi-item>
+      <div class="ird-supporting-text">
+        Pressing the key again starts the seconds over. Pressing another button that opens a box
+        cancels the switch. If you change boxes outside Stream Deck, it still switches. If no box
+        was open before, it closes this one.
+      </div>
+    </div>
+  </div>
 </div>
 <style>
   #open-black-box.hidden { display: none !important; }
@@ -54,6 +84,17 @@ var __boxes = [
     function sync() {
       const root = document.getElementById("open-black-box");
       const box = root?.querySelector('[setting="openBlackBox"]')?.value || "none";
+      const switches = String(root?.querySelector('[setting="switchBlackBox"]')?.value) === "true";
+      const next = root?.querySelector('[setting="switchBlackBoxTo"]')?.value;
+      const show = (selector, shown) => root?.querySelector(selector)?.style.setProperty("display", shown ? "block" : "none");
+
+      show("[data-switch-black-box]", box !== "none");
+      show("[data-switch-black-box-on]", switches);
+      root?.querySelectorAll("[data-switch-black-box-key]").forEach((row) => {
+        const key = row.getAttribute("data-switch-black-box-key");
+
+        row.style.display = key === next && key !== box ? "" : "none";
+      });
 
       root?.querySelectorAll("[data-open-black-box]").forEach((row) => {
         row.style.display = row.getAttribute("data-open-black-box") === box ? "" : "none";
@@ -64,6 +105,9 @@ var __boxes = [
     document.addEventListener("change", sync);
     document.addEventListener("input", sync);
     document.addEventListener("DOMContentLoaded", () => {
+      const seconds = document.getElementById("switch-black-box-seconds");
+
+      if (seconds) window.irdDigitsOnly?.(seconds);
       sync();
       window.irdPoll?.(sync);
     });

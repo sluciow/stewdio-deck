@@ -42,7 +42,14 @@
  */
 import type { ILogger } from "@iracedeck/logger";
 
-import { hasBlackBoxReader, readOpenBlackBox, waitForBlackBox } from "./black-box-reader.js";
+import { hasBlackBoxReader, type OpenBlackBox, readOpenBlackBox, waitForBlackBox } from "./black-box-reader.js";
+import {
+  forgetBlackBoxSwitch,
+  planBlackBoxSwitch,
+  replaceBlackBoxSwitch,
+  settleBlackBoxSwitch,
+  type SwitchAfter,
+} from "./black-box-switch.js";
 
 /** Every iRacing black box, in the order the Black Box Selector lists them. */
 export type BlackBoxId =
@@ -204,7 +211,7 @@ export function resolvePrimeKey(
  */
 let dispatchQueue: Promise<void> = Promise.resolve();
 
-/** Counts the calls, so one still in the queue knows when a newer one replaces it. */
+/** The newest call's turn, so one still in the queue knows when a newer one replaces it. */
 let newestTurn = 0;
 
 /**
@@ -212,6 +219,7 @@ let newestTurn = 0;
  */
 export function resetBlackBoxDispatchQueue(): void {
   dispatchQueue = Promise.resolve();
+  forgetBlackBoxSwitch();
 }
 
 /**
@@ -223,43 +231,71 @@ export function resetBlackBoxDispatchQueue(): void {
  * With the screen reader, a call still waiting when a newer one arrives is
  * dropped: only the last box asked for has to end up showing.
  *
+ * `after` shows another box some seconds later (`black-box-switch.ts`).
+ *
  * @returns true when the box was already open, its presses were dispatched or a newer call replaced this one; false when it was skipped
  *   (target unbound, no usable prime, a refused keyboard sequence, SimHub
  *   unreachable on the serialized path, or a serialized tap that did not go out).
  */
-export function showBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps): Promise<boolean> {
+export function showBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps, after?: SwitchAfter): Promise<boolean> {
   // An unbound box opens nothing, so it replaces nothing either.
-  const turn = deps.isConfigured(BLACK_BOX_GLOBAL_KEYS[targetId]) ? ++newestTurn : newestTurn;
-  let settled: Promise<void> | undefined;
+  if (deps.isConfigured(BLACK_BOX_GLOBAL_KEYS[targetId])) newestTurn = replaceBlackBoxSwitch();
+
+  const turn = newestTurn;
+  let settled: Promise<boolean> | undefined;
+  let seen: OpenBlackBox = null;
+  let replaced = false;
   const dispatch = dispatchQueue.then(() => {
     if (turn < newestTurn && hasBlackBoxReader()) {
       deps.logger.debug(`Not showing the ${targetId} black box: a newer press came in`);
+      replaced = true;
 
       return true;
     }
 
-    return dispatchBlackBox(targetId, deps, () => {
-      settled = waitUntilShown(targetId, deps.logger);
-    });
+    return dispatchBlackBox(
+      targetId,
+      deps,
+      (open) => (seen = open),
+      () => (settled = waitUntilShown(targetId, deps.logger)),
+    );
   });
 
   // The caller goes on once the key is out; the next call waits for the box to
   // show, or a quick second press would read the screen too early and close it.
   dispatchQueue = dispatch.then(
-    () => settled,
+    async (sent) => {
+      if ((await settled) === false || !sent || replaced) return;
+
+      const enqueue = (work: () => Promise<void>): void => {
+        dispatchQueue = dispatchQueue
+          .then(work)
+          .catch((error: unknown) => deps.logger.warn(`Couldn't switch the black box: ${String(error)}`));
+      };
+
+      planBlackBoxSwitch(targetId, seen, after, turn, deps.logger, enqueue, (to) => switchBox(targetId, to, deps));
+    },
     () => undefined,
   );
 
   return dispatch;
 }
 
-async function waitUntilShown(targetId: BlackBoxId, logger: ILogger): Promise<void> {
-  if ((await waitForBlackBox(targetId)) !== false) return;
+/** Resolves `false` only when the box certainly didn't show. */
+async function waitUntilShown(targetId: BlackBoxId, logger: ILogger): Promise<boolean> {
+  if ((await waitForBlackBox(targetId)) !== false) return true;
 
   logger.warn(`Pressed the ${targetId} black box's key, but the box didn't show. Is it the same key as in iRacing?`);
+
+  return false;
 }
 
-async function dispatchBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps, onPressed: () => void): Promise<boolean> {
+async function dispatchBlackBox(
+  targetId: BlackBoxId,
+  deps: ShowBlackBoxDeps,
+  onRead: (open: OpenBlackBox) => void,
+  onPressed: () => void,
+): Promise<boolean> {
   const targetKey = BLACK_BOX_GLOBAL_KEYS[targetId];
 
   if (!deps.isConfigured(targetKey)) {
@@ -268,7 +304,11 @@ async function dispatchBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps, on
     return false;
   }
 
+  await settleBlackBoxSwitch();
+
   const open = await readOpenBlackBox();
+
+  onRead(open);
 
   if (open === targetId) {
     deps.logger.debug(`The ${targetId} black box is already open`);
@@ -328,4 +368,33 @@ async function dispatchBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps, on
   } else onPressed();
 
   return sent;
+}
+
+/** "Switch afterwards": from a box that was opened to the next one, without looking at the screen. */
+async function switchBox(from: BlackBoxId, to: BlackBoxId | "none", deps: ShowBlackBoxDeps): Promise<boolean> {
+  const fromKey = BLACK_BOX_GLOBAL_KEYS[from];
+
+  // Nothing was open before, and a box's own key closes it.
+  if (to === "none") return deps.tap(fromKey);
+
+  const toKey = BLACK_BOX_GLOBAL_KEYS[to];
+
+  if (!deps.isConfigured(toKey)) {
+    deps.logger.warn(`Not switching to the ${to} black box: it has no key`);
+
+    return false;
+  }
+
+  if (deps.isKeyboardBound(fromKey) && deps.isKeyboardBound(toKey)) {
+    return deps.tapSequence([fromKey, toKey], BLACK_BOX_SEQUENCE_HOLD_MS);
+  }
+
+  // A SimHub role can't join a key sequence, and both have to go out or neither.
+  if (!deps.isSimHubReachable()) {
+    deps.logger.warn(`Not switching to the ${to} black box: SimHub isn't reachable`);
+
+    return false;
+  }
+
+  return (await deps.tap(fromKey)) && (await deps.tap(toKey));
 }
