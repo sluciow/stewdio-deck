@@ -7,7 +7,8 @@
  * can't tell, it answers `! ` and why, and the answer here is `null`.
  *
  * Starting a program can take Windows a while, so one is kept ready for as long
- * as iRacing is connected. It looks at the screen only when a press asks.
+ * as iRacing is connected. It looks at the screen only when a press, or the car entering or
+ * leaving pit lane (`pit-lane-black-box.ts`), asks.
  */
 import { getSimConnection } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";

@@ -93,12 +93,48 @@ afterEach(() => {
 });
 
 describe("startPitLaneBlackBox", () => {
-  it.each(["None", "Tires", "Lap Timing", "Relative"])("opens the chosen box without a look over %s", async (open) => {
+  it.each(["None", "Tires", "Lap Timing", "Relative"])("opens its box over %s with no other key", async (open) => {
     game.open = open;
     handlers["pitLane.entered"]();
     await wait(PLACED_MS);
 
-    expect(game).toEqual({ open: "Tires", looks: 0 });
+    expect(game.open).toBe("Tires");
+    expect(bindings.tap.mock.calls).toEqual(open === "Tires" ? [] : [["blackBoxTires"]]);
+    expect(bindings.tapSequence).not.toHaveBeenCalled();
+  });
+
+  it("presses another box first when the screen can't be read", async () => {
+    setBlackBoxReader(null);
+    game.open = "Tires";
+    handlers["pitLane.entered"]();
+    await wait(PLACED_MS);
+
+    expect(game.open).toBe("Tires");
+    expect(bindings.tapSequence).toHaveBeenCalledOnce();
+  });
+
+  it("opens the other chosen box on the way out, also with the way in off", async () => {
+    Object.assign(settings, { pitLaneBlackBoxEnabled: false, pitExitBlackBoxEnabled: true, pitExitBlackBox: "fuel" });
+    handlers["pitLane.entered"]();
+    await wait(1000);
+    expect(game).toEqual({ open: "None", looks: 0 });
+
+    handlers["pitLane.exited"]();
+    await wait(PLACED_MS);
+    expect(game.open).toBe("Fuel");
+  });
+
+  it("opens Relative on the way out until another is picked, and nothing when the car is gone", async () => {
+    settings.pitExitBlackBoxEnabled = true;
+    driving = false;
+    handlers["pitLane.exited"]();
+    await wait(1000);
+    expect(game.open).toBe("None");
+
+    driving = true;
+    handlers["pitLane.exited"]();
+    await wait(1000);
+    expect(game.open).toBe("Relative");
   });
 
   it.each([{}, { pitLaneBlackBoxEnabled: false }, { pitLaneBlackBoxEnabled: "false" }])(
@@ -141,12 +177,10 @@ describe("startPitLaneBlackBox", () => {
     expect(game.open).toBe("None");
   });
 
-  it("says so when no other box has a key", async () => {
-    bindings.isConfigured.mockImplementation((key) => key === "blackBoxTires");
-    bindings.isKeyboardBound.mockImplementation((key) => key === "blackBoxTires");
+  it("says so when the box has no key", async () => {
+    bindings.isConfigured.mockReturnValue(false);
     handlers["pitLane.entered"]();
     await wait(1000);
-    bindings.isKeyboardBound.mockReturnValue(true);
 
     expect(game.open).toBe("None");
     expect(logger.warn).toHaveBeenCalledOnce();
