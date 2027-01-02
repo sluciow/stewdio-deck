@@ -19,7 +19,8 @@ import {
 } from "@iracedeck/deck-core";
 import type { ILogger } from "@iracedeck/logger";
 
-import { BLACK_BOX_GLOBAL_KEYS, type BlackBoxId, showBlackBox } from "./black-box.js";
+import type { SwitchAfter } from "./black-box-switch.js";
+import { BLACK_BOX_GLOBAL_KEYS, type BlackBoxId, showBlackBox, type ShowBlackBoxDeps } from "./black-box.js";
 
 /**
  * Modes that send their command the moment they are called, press no keys, and
@@ -28,11 +29,39 @@ import { BLACK_BOX_GLOBAL_KEYS, type BlackBoxId, showBlackBox } from "./black-bo
  */
 const SENT_AT_ONCE: ReadonlySet<unknown> = new Set(["add-fuel", "reduce-fuel"]);
 
+const isBox = (box: unknown): box is BlackBoxId => typeof box === "string" && Object.hasOwn(BLACK_BOX_GLOBAL_KEYS, box);
+
 /** The box a key opens, or `null`. Never throws: the settings are as stored. */
 export function openBlackBoxOf(settings: unknown): BlackBoxId | null {
   const box = (settings as Record<string, unknown> | null | undefined)?.openBlackBox;
 
-  return typeof box === "string" && Object.hasOwn(BLACK_BOX_GLOBAL_KEYS, box) ? (box as BlackBoxId) : null;
+  return isBox(box) ? box : null;
+}
+
+/** The seconds a key starts with, which `open-black-box.ejs` shows too. */
+export const DEFAULT_SWITCH_SECONDS = 10;
+
+/** A key's "Switch afterwards", or `undefined` while it's off. Never throws. */
+export function switchAfterOf(settings: unknown): Omit<SwitchAfter, "ready"> | undefined {
+  const stored = (settings ?? {}) as Record<string, unknown>;
+
+  if (String(stored.switchBlackBox) !== "true") return undefined;
+
+  const seconds = Number(stored.switchBlackBoxSeconds);
+
+  return {
+    to: isBox(stored.switchBlackBoxTo) ? stored.switchBlackBoxTo : "previous",
+    seconds: seconds >= 1 && seconds <= 999 ? seconds : DEFAULT_SWITCH_SECONDS,
+  };
+}
+
+/** The work of keys pressed just now, which a switch waits for: it may be typing in chat. */
+const running = new Set<Promise<unknown>>();
+
+async function readyToSwitch(): Promise<boolean> {
+  await Promise.allSettled(running);
+
+  return getSimConnection().isConnected();
 }
 
 /**
@@ -48,18 +77,20 @@ function withoutShowBlackBox<E extends { payload: { settings: unknown } }>(ev: E
   return { ...ev, payload: { ...ev.payload, settings: { ...settings, showBlackBox: false } } };
 }
 
-async function open(box: BlackBoxId, logger: ILogger): Promise<void> {
+async function open(box: BlackBoxId, settings: unknown, logger: ILogger): Promise<void> {
   try {
     const bindings = getBindingDispatcher();
-
-    await showBlackBox(box, {
+    const after = switchAfterOf(settings);
+    const deps: ShowBlackBoxDeps = {
       isConfigured: (key) => bindings.isConfigured(key),
       isKeyboardBound: (key) => bindings.isKeyboardBound(key),
       tapSequence: (keys, holdMs) => bindings.tapSequence(keys, holdMs),
       tap: (key) => bindings.tap(key),
       isSimHubReachable,
       logger,
-    });
+    };
+
+    await showBlackBox(box, deps, after && { ...after, ready: readyToSwitch });
   } catch (error) {
     logger.warn(`Couldn't open the black box: ${error instanceof Error ? error.message : String(error)}`);
   }
@@ -73,12 +104,16 @@ export function withOpenBlackBox<T>(handler: IDeckActionHandler<T>, logger: ILog
     const box = openBlackBoxOf(ev.payload.settings);
 
     const openBox = (): void => {
-      if (box && getSimConnection().isConnected()) void open(box, logger);
+      if (box && getSimConnection().isConnected()) void open(box, ev.payload.settings, logger);
     };
     const atOnce = SENT_AT_ONCE.has((ev.payload.settings as Record<string, unknown> | null | undefined)?.mode);
 
     try {
-      const work = handler.onKeyDown!(withoutShowBlackBox(ev));
+      const work = Promise.resolve(handler.onKeyDown!(withoutShowBlackBox(ev)));
+      const done = (): void => void running.delete(work);
+
+      running.add(work);
+      work.then(done, done);
 
       if (atOnce) openBox();
 

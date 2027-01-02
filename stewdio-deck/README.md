@@ -13,6 +13,8 @@ It runs beside iRaceDeck and has its own settings, so key bindings and SimHub ro
 
 Every key has **Open black box** near the bottom of its settings. Pick a box: the key does its own work, then opens that box, and leaves it alone when it is already open. iRacing has to run in a borderless window with the box in view. When the screen can't be read, it presses another box first and then yours, as iRaceDeck does. When you press several keys quickly, only the last one's box opens.
 
+**Switch afterwards** shows another box some seconds after the press. Tick it under Open black box, pick the box that was open before or any other, and set the seconds. It is off by default. Pressing the key again starts the seconds over, and a press on another button that opens a box cancels it. It doesn't look at the screen when the time is up, so it also switches when you changed boxes yourself on the wheel or keyboard. Going back to the box from before needs a readable screen at the press.
+
 If a wrong box opens, turn on **Save black box pictures** in the plugin's settings, under **Diagnostics**, and try again. It saves a small picture of the box's title at each look, and the settings say where. It is off by default, and then no pictures are saved.
 
 ## Black box reader

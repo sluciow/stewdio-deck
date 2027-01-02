@@ -22,6 +22,13 @@ const { mockTapBinding, mockTapBindingSequence, mockIsBindingMissing, mockIsKeyb
     mockTapBinding: vi.fn().mockResolvedValue(undefined),
   }));
 
+const mockForgetSwitch = vi.hoisted(() => vi.fn());
+
+vi.mock("../../shared/black-box-switch.js", async (original) => ({
+  ...(await original<typeof import("../../shared/black-box-switch.js")>()),
+  forgetBlackBoxSwitch: mockForgetSwitch,
+}));
+
 vi.mock("@iracedeck/icons/black-box-selector/lap-timing.svg", () => ({
   default: '<svg xmlns="http://www.w3.org/2000/svg">lap-timing</svg>',
 }));
@@ -494,6 +501,18 @@ describe("BlackBoxSelector", () => {
         await action.onKeyDown(fakeEvent("a1", { mode: "previous", blackBox: "lap-timing" }) as never);
 
         expect(mockTapBinding).toHaveBeenCalledWith("blackBoxCyclePrevious");
+      });
+
+      it.each([
+        [{ mode: "direct", blackBox: "fuel" }, 1],
+        [{ mode: "next" }, 1],
+        [{ mode: "toggle-size" }, 0],
+        [{ mode: "selected-control", control: "next" }, 0],
+      ])("ends a waiting Switch afterwards only when it picks a box: %o", async (settings, times) => {
+        mockForgetSwitch.mockClear();
+        await action.onKeyDown(fakeEvent("a1", settings) as never);
+
+        expect(mockForgetSwitch).toHaveBeenCalledTimes(times);
       });
 
       it("taps Toggle Black Box Size exactly once in toggle-size mode, with no prime (#1238)", async () => {

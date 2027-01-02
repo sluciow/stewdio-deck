@@ -4,6 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 
 import { BLACK_BOX_GLOBAL_KEYS } from "../shared/black-box.js";
+import { DEFAULT_SWITCH_SECONDS } from "../shared/open-black-box.js";
 import { readActionsData } from "./action-templates.test-support.js";
 
 describe("open-black-box.ejs", () => {
@@ -22,5 +23,14 @@ describe("open-black-box.ejs", () => {
     for (const [, , label, setting, key] of boxes) {
       expect(rows.find((row) => row.setting === setting)).toMatchObject({ label, default: key });
     }
+  });
+});
+
+describe("open-black-box.ejs, Switch afterwards", () => {
+  const partial = readFileSync(path.join(partialsDir, "open-black-box.ejs"), "utf-8");
+
+  it("is off until ticked, and starts with the plugin's own seconds", () => {
+    expect(partial).toMatch(/<sdpi-checkbox setting="switchBlackBox" label="[^"]+"><\/sdpi-checkbox>/);
+    expect(partial).toContain(`setting="switchBlackBoxSeconds" default="${DEFAULT_SWITCH_SECONDS}"`);
   });
 });
