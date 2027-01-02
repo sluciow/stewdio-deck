@@ -99,6 +99,7 @@ export const ACTION_HOOKS = [
   "runAudioPreview",
   "setReplayBusyIndicatorLogger",
   "startAudioSessionHold",
+  "startPitLaneBlackBox",
   "stopRaceEngineerPlayback",
   "syncFeatureGates",
 ] as const;

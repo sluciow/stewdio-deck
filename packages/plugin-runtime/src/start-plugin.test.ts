@@ -172,6 +172,7 @@ function expectedOrder(withExtension: boolean): string[] {
     "setReplayBusyIndicatorLogger",
     "initPressSounds", // #269
     "initBlackBoxReader",
+    "startPitLaneBlackBox",
     "adapter.registerAction*",
     // 12 startServices
     "initGlobalSettings",

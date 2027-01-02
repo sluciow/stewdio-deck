@@ -99,6 +99,7 @@ export {
   setReplayBusyIndicatorLogger,
   withOpenBlackBox,
   startAudioSessionHold,
+  startPitLaneBlackBox,
   stopRaceEngineerPlayback,
   syncFeatureGates,
 } from "@iracedeck/iracing-actions";

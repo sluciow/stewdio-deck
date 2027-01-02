@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
 import { colorPage, colorPicture, colorPlugin } from "../stewdio-deck/colors.mjs";
@@ -69,6 +70,19 @@ describe("Stewdio Deck's settings window", () => {
     expect(made.match(/<sdpi-checkbox setting="saveBlackBoxPictures"[^>]* global>/g)).toHaveLength(1);
     expect(made).toContain("com.stewdio.deck.sdPlugin\\black-box-reader\\log");
     expect(made).toContain("Stewdio Deck log");
+  });
+
+  it("has the pit lane box under General, with every box to pick from", () => {
+    const general = made.slice(made.indexOf('id="pane-general"'), made.indexOf('id="pane-bindings"'));
+    const boxes = (text) => [...text.matchAll(/value="([\w-]+)"|value: '([\w-]+)'/g)].map((m) => m[1] ?? m[2]);
+    const partial = readFileSync(
+      new URL("../packages/pi-components/partials/open-black-box.ejs", import.meta.url),
+      "utf8",
+    );
+
+    expect(general).toMatch(/<sdpi-checkbox setting="pitLaneBlackBoxEnabled"[^>]* global>/);
+    expect(general).toMatch(/<sdpi-select setting="pitLaneBlackBox" global default="fuel">/);
+    expect(boxes(general)).toEqual(boxes(partial.slice(0, partial.indexOf("];"))));
   });
 
   it("has a switch for the new version notice, and keeps the notice out of iRaceDeck's release notes", () => {

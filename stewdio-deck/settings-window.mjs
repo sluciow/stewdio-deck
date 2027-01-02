@@ -89,6 +89,36 @@ const PICTURES = `<section class="ird-sw-card">
   </div>
 </section>`;
 
+/** What pit-lane-black-box.ts reads when the car enters pit lane. Fuel is its default too. */
+const PIT_LANE = `<section class="ird-sw-card">
+  <h3 class="ird-sw-card-title">Pit lane</h3>
+  <div class="ird-sw-card-body">
+    <sdpi-item label="Pit lane">
+      <sdpi-checkbox setting="pitLaneBlackBoxEnabled" label="Open a black box when I enter pit lane" global></sdpi-checkbox>
+    </sdpi-item>
+    <sdpi-item label="Black box">
+      <sdpi-select setting="pitLaneBlackBox" global default="fuel">
+        <option value="lap-timing">Lap Timing</option>
+        <option value="standings">Standings</option>
+        <option value="relative">Relative</option>
+        <option value="fuel">Fuel</option>
+        <option value="tires">Tires</option>
+        <option value="tire-info">Tire Info</option>
+        <option value="pit-stop">Pit-stop Adjustments</option>
+        <option value="in-car">In-car Adjustments</option>
+        <option value="mirror">Quick Access</option>
+        <option value="radio">Radio Adjustments</option>
+        <option value="weather">Weather</option>
+      </sdpi-select>
+    </sdpi-item>
+    <div class="ird-supporting-text">
+      Opens this box when you drive into pit lane, not when your car is towed or reset to its stall. It presses another
+      box's key first and then this one's, without looking at the screen, so that box may flash. Both need the same keys
+      here as in iRacing: see Key Bindings. It cancels a Switch afterwards that is still waiting.
+    </div>
+  </div>
+</section>`;
+
 /** The picture is the header's, which make-plugin.mjs puts there under iRaceDeck's file name. */
 const LOGO = `<img src="iracedeck-logo.png" alt="Stewdio Deck" style="display: block; height: 72px; margin: 4px 0 20px" />`;
 
@@ -108,7 +138,7 @@ const PANES = {
 
     return rename(pane);
   },
-  general: (pane) => rename(change(pane, section("ird-sw-card", "Usage data"), "", "usage data card")),
+  general: (pane) => rename(change(pane, section("ird-sw-card", "Usage data"), PIT_LANE, "usage data card")),
   updates: (pane) => {
     pane = change(pane, section("ird-sw-card", "Updates"), UPDATES, "updates card");
     // Without a list it shows its note, and adds no card to iRaceDeck's release notes.
