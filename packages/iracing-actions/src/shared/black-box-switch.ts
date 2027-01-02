@@ -42,6 +42,16 @@ export function replaceBlackBoxSwitch(): number {
   return ++turn;
 }
 
+/** Changes with every press that picks a box. */
+export function blackBoxTurn(): number {
+  return turn;
+}
+
+/** A box was opened without a look, so the next press has to let it show first. */
+export function noteBlackBoxSwitch(to: BlackBoxId): void {
+  lastSwitch = { to, at: Date.now() };
+}
+
 /** Stop a waiting switch for good, because the driver picked a box some other way. */
 export function forgetBlackBoxSwitch(): void {
   replaceBlackBoxSwitch();

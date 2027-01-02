@@ -44,7 +44,9 @@ import type { ILogger } from "@iracedeck/logger";
 
 import { hasBlackBoxReader, type OpenBlackBox, readOpenBlackBox, waitForBlackBox } from "./black-box-reader.js";
 import {
+  blackBoxTurn,
   forgetBlackBoxSwitch,
+  noteBlackBoxSwitch,
   planBlackBoxSwitch,
   replaceBlackBoxSwitch,
   settleBlackBoxSwitch,
@@ -281,6 +283,35 @@ export function showBlackBox(targetId: BlackBoxId, deps: ShowBlackBoxDeps, after
   return dispatch;
 }
 
+/**
+ * Show the given box without looking at the screen, for when no key was pressed:
+ * another box first, then this one. Takes the place of a waiting switch and of
+ * the calls before it, like {@link showBlackBox}, and resolves as that does.
+ */
+export function showBlackBoxUnseen(targetId: BlackBoxId, deps: ShowBlackBoxDeps): Promise<boolean> {
+  if (!deps.isConfigured(BLACK_BOX_GLOBAL_KEYS[targetId])) return Promise.resolve(false);
+
+  forgetBlackBoxSwitch();
+  const turn = (newestTurn = blackBoxTurn());
+
+  const dispatch = dispatchQueue.then(async () => {
+    if (turn < newestTurn) return true;
+
+    const sent = await pressAfterAnother(targetId, deps, () => {});
+
+    if (sent) noteBlackBoxSwitch(targetId);
+
+    return sent;
+  });
+
+  dispatchQueue = dispatch.then(
+    () => undefined,
+    () => undefined,
+  );
+
+  return dispatch;
+}
+
 /** Resolves `false` only when the box certainly didn't show. */
 async function waitUntilShown(targetId: BlackBoxId, logger: ILogger): Promise<boolean> {
   if ((await waitForBlackBox(targetId)) !== false) return true;
@@ -324,6 +355,16 @@ async function dispatchBlackBox(
     return sent;
   }
 
+  return pressAfterAnother(targetId, deps, onPressed);
+}
+
+/** Another box's key and then the target's, which leaves the target showing whatever was there. */
+async function pressAfterAnother(
+  targetId: BlackBoxId,
+  deps: ShowBlackBoxDeps,
+  onPressed: () => void,
+): Promise<boolean> {
+  const targetKey = BLACK_BOX_GLOBAL_KEYS[targetId];
   const primeKey = resolvePrimeKey(targetId, deps.isConfigured, deps.isKeyboardBound);
 
   if (!primeKey) {

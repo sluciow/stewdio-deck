@@ -29,7 +29,9 @@ import { BLACK_BOX_GLOBAL_KEYS, type BlackBoxId, showBlackBox, type ShowBlackBox
  */
 const SENT_AT_ONCE: ReadonlySet<unknown> = new Set(["add-fuel", "reduce-fuel"]);
 
-const isBox = (box: unknown): box is BlackBoxId => typeof box === "string" && Object.hasOwn(BLACK_BOX_GLOBAL_KEYS, box);
+/** Whether a stored setting names a box. */
+export const isBox = (box: unknown): box is BlackBoxId =>
+  typeof box === "string" && Object.hasOwn(BLACK_BOX_GLOBAL_KEYS, box);
 
 /** The box a key opens, or `null`. Never throws: the settings are as stored. */
 export function openBlackBoxOf(settings: unknown): BlackBoxId | null {
@@ -58,7 +60,8 @@ export function switchAfterOf(settings: unknown): Omit<SwitchAfter, "ready"> | u
 /** The work of keys pressed just now, which a switch waits for: it may be typing in chat. */
 const running = new Set<Promise<unknown>>();
 
-async function readyToSwitch(): Promise<boolean> {
+/** Waits for the keys being pressed. Resolves whether iRacing is still there. */
+export async function readyToSwitch(): Promise<boolean> {
   await Promise.allSettled(running);
 
   return getSimConnection().isConnected();
@@ -77,20 +80,24 @@ function withoutShowBlackBox<E extends { payload: { settings: unknown } }>(ev: E
   return { ...ev, payload: { ...ev.payload, settings: { ...settings, showBlackBox: false } } };
 }
 
+export function blackBoxDeps(logger: ILogger): ShowBlackBoxDeps {
+  const bindings = getBindingDispatcher();
+
+  return {
+    isConfigured: (key) => bindings.isConfigured(key),
+    isKeyboardBound: (key) => bindings.isKeyboardBound(key),
+    tapSequence: (keys, holdMs) => bindings.tapSequence(keys, holdMs),
+    tap: (key) => bindings.tap(key),
+    isSimHubReachable,
+    logger,
+  };
+}
+
 async function open(box: BlackBoxId, settings: unknown, logger: ILogger): Promise<void> {
   try {
-    const bindings = getBindingDispatcher();
     const after = switchAfterOf(settings);
-    const deps: ShowBlackBoxDeps = {
-      isConfigured: (key) => bindings.isConfigured(key),
-      isKeyboardBound: (key) => bindings.isKeyboardBound(key),
-      tapSequence: (keys, holdMs) => bindings.tapSequence(keys, holdMs),
-      tap: (key) => bindings.tap(key),
-      isSimHubReachable,
-      logger,
-    };
 
-    await showBlackBox(box, deps, after && { ...after, ready: readyToSwitch });
+    await showBlackBox(box, blackBoxDeps(logger), after && { ...after, ready: readyToSwitch });
   } catch (error) {
     logger.warn(`Couldn't open the black box: ${error instanceof Error ? error.message : String(error)}`);
   }

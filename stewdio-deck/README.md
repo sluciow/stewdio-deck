@@ -17,6 +17,12 @@ Every key has **Open black box** near the bottom of its settings. Pick a box: th
 
 If a wrong box opens, turn on **Save black box pictures** in the plugin's settings, under **Diagnostics**, and try again. It saves a small picture of the box's title at each look, and the settings say where. It is off by default, and then no pictures are saved.
 
+## Open a black box in pit lane
+
+In the plugin's settings, under **General**, turn on **Pit lane** and pick a box. It opens when you drive into pit lane, not when your car is towed or reset to its stall. It is off by default.
+
+It doesn't look at the screen. It presses another box's key and then yours, so the other box may flash, and both keys have to match iRacing's. It cancels a **Switch afterwards** that is still waiting. A button you press in pit lane works as usual.
+
 ## Black box reader
 
 The program that reads the open box off the screen is in [black-box-reader](black-box-reader). Change it there: every build tests it, builds it and packs it into the plugin. It has its own MIT license, so never copy iRaceDeck's code into it.

@@ -18,6 +18,7 @@ import {
   withWindowFocus,
 } from "@iracedeck/deck-core";
 import { hasElevationMismatch, isIRacingActive } from "@iracedeck/deck-iracing";
+import { isPlayerOnTrack } from "@iracedeck/sim-events-iracing";
 import { type UsageData, usageKeyOf, withUsageCounting } from "@iracedeck/usage-data";
 
 import {
@@ -25,6 +26,7 @@ import {
   playPressSound,
   setReplayBusyIndicatorLogger,
   SHARED_ACTIONS,
+  startPitLaneBlackBox,
   withOpenBlackBox,
 } from "../actions.js";
 import type { Core, Input } from "../types.js";
@@ -63,6 +65,7 @@ export function registerActions(core: Core, input: Input, usage: Pick<UsageData,
   // the box must not delay, and inside the window focus, whose scope its key needs.
   const blackBoxLogger = adapter.createLogger("BlackBox");
   initBlackBoxReader(blackBoxLogger);
+  startPitLaneBlackBox(core.bus, isPlayerOnTrack, blackBoxLogger);
 
   // The shared list, then what only this host has (#1349). Registration order
   // across distinct UUIDs is not observable; each handler is keyed by its UUID.
