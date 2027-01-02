@@ -1178,6 +1178,77 @@ describe("TireService", () => {
         expect(requestedTires()).toEqual([]);
       });
 
+      describe("presses before telemetry shows the last one", () => {
+        const on = { lf: 0x1, rf: 0x2, lr: 0x4, rr: 0x8 } as Record<string, number>;
+        let asked = 0;
+
+        // The game acts on a command at once. Telemetry keeps saying `shown`.
+        const game = (shown: number) => {
+          asked = shown;
+          mockGetCurrentTelemetry.mockReturnValue({ PitSvFlags: shown, PlayerTireCompound: 0, PitSvTireCompound: 0 });
+          mockPitClearTires.mockImplementation(() => {
+            asked = 0;
+
+            return true;
+          });
+          mockPitTire.mockImplementation((tire) => {
+            asked |= on[tire];
+
+            return true;
+          });
+        };
+        const toggle = (...tires: string[]) =>
+          action.onKeyDown(fakeEvent(tires.join(), { mode: "toggle-tires", toggleMode: "toggle", tires }) as any);
+
+        beforeEach(() => void vi.useFakeTimers({ toFake: ["performance"] }));
+
+        afterEach(() => {
+          vi.useRealTimers();
+          mockPitClearTires.mockImplementation(() => true);
+          mockPitTire.mockImplementation(() => true);
+        });
+
+        it("switches off each of three tires", async () => {
+          game(0xf);
+          await toggle("lf");
+          await toggle("rf");
+          await toggle("lr");
+
+          expect(asked).toBe(on.rr);
+        });
+
+        it("switches a tire on and off again", async () => {
+          game(on.rr);
+          await toggle("lf");
+          expect(asked).toBe(on.lf | on.rr);
+          await toggle("lf");
+
+          expect(asked).toBe(on.rr);
+        });
+
+        it.each([
+          ["change-all-tires", 0, on.rf | on.lr | on.rr],
+          ["clear-tires", 0xf, on.lf],
+        ])("builds on %s", async (mode, shown, left) => {
+          game(shown);
+          await action.onKeyDown(fakeEvent("a1", { mode }) as any);
+          await toggle("lf");
+
+          expect(asked).toBe(left);
+        });
+
+        it("goes by telemetry again after that", async () => {
+          game(0xf);
+          await toggle("lf");
+          // Switched in the game's own black box since.
+          game(on.lf);
+          vi.advanceTimersByTime(300);
+          await toggle("rf");
+
+          expect(asked).toBe(on.lf | on.rf);
+        });
+      });
+
       it("should default to change-all-tires when settings are empty", async () => {
         await action.onKeyDown(fakeEvent("a1", {}) as any);
 
